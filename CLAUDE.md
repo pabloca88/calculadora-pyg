@@ -9,9 +9,11 @@ docs and commit messages are English.
 ## Key decisions (don't revert without discussing)
 
 ### Branding
-- All branding lives in `src/config/brand.ts` (+ images in `public/brand/`).
-  The web manifest is generated from it (`src/app/manifest.ts`). A sibling
-  app (CalBra) should only change those.
+- Name, texts, URL and theme color live in `src/config/brand.ts` (+ images in
+  `public/brand/`); the web manifest is generated from it (`src/app/manifest.ts`).
+- The colors and flag stripe are also hardcoded in `src/app/globals.css`, and
+  the name and blue in `public/manual.html` and `public/offline.html`. A sibling
+  app (CalBra) has to change those too.
 
 ### PYG/USD rate: Cambios Chaco, pushed from the maintainer's Mac
 - Cambios Chaco is the source. Cloudflare blocks Vercel and GitHub Actions IPs
@@ -82,7 +84,7 @@ cached in memory (30 min). The resolution and the scraping cache live in
   A legacy calibration (no or out-of-range `ventaAtCalibration`) competes
   unadjusted ("medida DD/MM") only up to 30 days old; older, it is shown
   with "· recalibrá" + the hint and doesn't compete.
-- **No market rate** (exchangerate-api and similar were removed). No rate → "-",
+- **No market rate** (never fall back to exchangerate-api or similar). No rate → "-",
   plus a visible hint to retry or type the rate manually.
 - Sanity everywhere (parsers and push): compra and venta in **4,000–10,000** and
   venta > compra; otherwise discarded (null / 400).
