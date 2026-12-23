@@ -31,12 +31,19 @@ docs and commit messages are English.
 - **No proxies or anti-Cloudflare services.** Chaco is only read from the Mac.
 - The push endpoint: bearer token (timing-safe compare), 2 KB body limit (413),
   10 req/min per IP via Redis (429, fails open), same sanity checks (400).
-- **Chaco-vs-Maxi gap, LOG-ONLY (since 16/11/2026):** after a successful push,
-  `after()` compares it with Maxicambios (30-min HTML cache) and stores the
-  venta gap in Redis `pyg:chaco:gaps` (last 2000). It never rejects a push or
-  changes its response. `GET /api/pyg-rates/gaps` (same bearer) returns the last
-  30 days; `npm run report:gaps` summarizes them (median, p95, max, pushes over
-  1/2/3/5%) to choose a real threshold before turning it into a rejection.
+- **Chaco-vs-Maxi gap over 5% → push rejected (decided 22/12/2026):** after the
+  checks above, the pushed venta is compared with Maxicambios (30-min HTML
+  cache). Over `MAX_CHACO_MAXI_GAP_PCT` (`src/lib/rateGap.ts`, shared with the
+  live monitor) it returns 400 `{ error: "gap_too_large", chacoVenta, maxiVenta,
+  gapPct }` and stores nothing; the previous push stays until its 3 h expire.
+  Fails open: if Maxi can't be read, parsed or answer within 4 s
+  (`src/lib/rateGapCheck.ts`), the push is accepted and the reason logged.
+  Why 5%: 493 pushes (23/11–22/12/2026) had median 0.47%, p95 1.09%, max 1.26%,
+  none over 2%.
+- Every push that reaches the comparison is logged in Redis `pyg:chaco:gaps`
+  (last 2000) with `status` accepted / rejected / unchecked.
+  `GET /api/pyg-rates/gaps` (same bearer) returns the last 30 days;
+  `npm run report:gaps` summarizes them.
 
 ### Resolution order (`resolveRate`, src/lib/pygRatesFallback.ts)
 1. Pushed Chaco with `readAt` < 3 h → `source: "chaco"`, `chacoVia: "push"`.

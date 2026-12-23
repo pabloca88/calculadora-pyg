@@ -1,20 +1,31 @@
 import { NextResponse, after } from 'next/server';
-import { isPushRateLimited, isStoreConfigured, validatePushBody, writePushedChaco } from '@/lib/chacoPushStore';
+import { appendRateGap, isPushRateLimited, isStoreConfigured, validatePushBody, writePushedChaco } from '@/lib/chacoPushStore';
 import { checkPushBearer, clientKey } from '@/lib/pushAuth';
-import { recordRateGap } from '@/lib/rateGapRecorder';
+import type { RateGapEntry } from '@/lib/rateGap';
+import { checkRateGap } from '@/lib/rateGapCheck';
 
 export const dynamic = 'force-dynamic';
 
 // The real payload is ~120 bytes; anything far larger is rejected unread.
 const MAX_BODY_BYTES = 2048;
 
+/** Logs the comparison after the response is sent; it never affects the push. */
+const logGap = (entry: RateGapEntry) => {
+  try {
+    after(() => appendRateGap(entry));
+  } catch (error) {
+    console.error('[pyg-rates/push] could not schedule gap logging:', error);
+  }
+};
+
 /**
  * Receives the Cambios Chaco rate read on the maintainer's Mac
  * (scripts/push-chaco.ts). Body: { compra, venta, updatedAt, readAt },
  * validated with the same sanity rules as the parsers (400 otherwise).
  * Order: rate limit (429) → auth (401) → body size (413) → JSON/validation (400).
- * After a successful store, the gap vs Maxicambios is recorded LOG-ONLY,
- * after the response is sent: it never changes what the push returns.
+ * Last, the venta is compared with Maxicambios: a gap over
+ * MAX_CHACO_MAXI_GAP_PCT is rejected (400 gap_too_large) and not stored; if
+ * Maxi can't be read in time the push is accepted (fails open).
  */
 export async function POST(request: Request) {
   if (await isPushRateLimited(clientKey(request))) {
@@ -54,6 +65,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'store not configured' }, { status: 503 });
   }
 
+  const gap = await checkRateGap(validation.value);
+  if (gap.status === 'rejected') {
+    logGap(gap);
+    return NextResponse.json(
+      { error: 'gap_too_large', chacoVenta: gap.chacoVenta, maxiVenta: gap.maxiVenta, gapPct: gap.gapPct },
+      { status: 400 }
+    );
+  }
+
   try {
     await writePushedChaco(validation.value);
   } catch (error) {
@@ -61,13 +81,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'store write failed' }, { status: 502 });
   }
 
-  try {
-    const stored = validation.value;
-    after(() => recordRateGap(stored));
-  } catch (error) {
-    // Gap logging is optional; it must never affect the push.
-    console.error('[pyg-rates/push] could not schedule gap logging:', error);
-  }
-
+  logGap(gap);
   return NextResponse.json({ ok: true, stored: validation.value });
 }

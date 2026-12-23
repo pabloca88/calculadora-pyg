@@ -6,7 +6,7 @@ import { RATE_GAP_WINDOW_DAYS, summarizeGaps } from '@/lib/rateGap';
 export const dynamic = 'force-dynamic';
 
 /**
- * Chaco-vs-Maxicambios gaps recorded on each push (log-only), for
+ * Chaco-vs-Maxicambios gaps recorded on each push, for
  * `npm run report:gaps`. Same bearer PUSH_TOKEN as the push endpoint, so the
  * KV credentials never leave Vercel.
  */

@@ -1,6 +1,6 @@
 /**
- * Summarizes the Chaco-vs-Maxicambios gaps recorded on each push (log-only)
- * to choose the real alert threshold.
+ * Summarizes the Chaco-vs-Maxicambios gaps recorded on each push, including
+ * the pushes rejected for a gap over MAX_CHACO_MAXI_GAP_PCT.
  *
  *   npm run report:gaps
  *
@@ -38,12 +38,18 @@ async function main() {
   console.log(`  max gap         : ${pct(summary.maxPct)}`);
   console.log(`  pushes over 1/2/3/5 %: ${summary.over[1]} / ${summary.over[2]} / ${summary.over[3]} / ${summary.over[5]}`);
 
-  const top = [...entries].sort((a, b) => b.gapPct - a.gapPct).slice(0, 10);
+  console.log(`  rejected        : ${summary.rejected}`);
+  console.log(`  not compared    : ${summary.unchecked} (Maxi unreadable, accepted)`);
+
+  const top = entries
+    .filter((e): e is RateGapEntry & { gapPct: number } => e.gapPct !== null)
+    .sort((a, b) => b.gapPct - a.gapPct)
+    .slice(0, 10);
   if (top.length) {
     console.log('\nLargest gaps:');
     for (const e of top) {
       console.log(
-        `  ${e.at.slice(0, 16)}  ${pct(e.gapPct).padStart(8)}  Chaco ${e.chacoCompra}/${e.chacoVenta}  Maxi ${e.maxiCompra ?? '-'}/${e.maxiVenta} (act. ${e.maxiUpdatedAt ?? '-'})`
+        `  ${e.at.slice(0, 16)}  ${pct(e.gapPct).padStart(8)}  Chaco ${e.chacoCompra}/${e.chacoVenta}  Maxi ${e.maxiCompra ?? '-'}/${e.maxiVenta} (act. ${e.maxiUpdatedAt ?? '-'})${e.status === 'rejected' ? '  REJECTED' : ''}`
       );
     }
   }

@@ -58,7 +58,8 @@ Production: https://calpyg.vercel.app (also https://calculadora-pyg.vercel.app) 
 
 - `POST /api/pyg-rates/push`: bearer token (`PUSH_TOKEN`, compared in constant
   time), 2 KB body limit (413), 10 requests/min per IP backed by Redis (429,
-  fails open), and payload validation (400). Secrets stay server-side; the
+  fails open), payload validation (400), and a venta more than 5% away from
+  Maxicambios is rejected (400; accepted if Maxi can't be read). Secrets stay server-side; the
   client bundle is checked for `PUSH_TOKEN`/`KV_` during review.
 - Headers (`next.config.js`): Content-Security-Policy (iframes limited to the
   two exchange houses, `frame-ancestors 'none'`), `X-Content-Type-Options`,

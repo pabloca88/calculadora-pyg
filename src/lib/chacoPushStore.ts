@@ -104,7 +104,7 @@ export const readPushedChaco = async (): Promise<PushedChacoRate | null> => {
   }
 };
 
-// Chaco-vs-Maxi gap per push (log-only). ~30 days at 48 pushes/day, plus margin.
+// Chaco-vs-Maxi gap per push, rejected ones included. ~30 days at 48 pushes/day, plus margin.
 const GAPS_KEY = 'pyg:chaco:gaps';
 const MAX_GAP_ENTRIES = 2000;
 
@@ -128,7 +128,8 @@ export const readRateGaps = async (): Promise<RateGapEntry[]> => {
     return raw.flatMap((item) => {
       try {
         const entry = JSON.parse(String(item)) as RateGapEntry;
-        return typeof entry.gapPct === 'number' && typeof entry.at === 'string' ? [entry] : [];
+        const valid = typeof entry.gapPct === 'number' || entry.status === 'unchecked';
+        return valid && typeof entry.at === 'string' ? [entry] : [];
       } catch {
         return [];
       }

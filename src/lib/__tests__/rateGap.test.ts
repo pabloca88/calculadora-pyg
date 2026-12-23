@@ -13,7 +13,7 @@ describe('ventaGapPct (Chaco vs Maxicambios venta)', () => {
     expect(ventaGapPct(4400, 6150)).toBeGreaterThan(MAX_CHACO_MAXI_GAP_PCT);
   });
 
-  it('threshold is 5 % (alert only)', () => {
+  it('threshold is 5 % (push rejection and live monitor)', () => {
     expect(MAX_CHACO_MAXI_GAP_PCT).toBe(5);
     expect(ventaGapPct(6457.5, 6150)).toBeCloseTo(5, 6); // exactly at the line passes (≤)
   });
@@ -36,7 +36,7 @@ const entry = (daysAgo: number, gapPct: number): RateGapEntry => ({
 describe('summarizeGaps', () => {
   it('is empty-safe', () => {
     expect(summarizeGaps([], NOW)).toEqual({
-      count: 0, firstAt: null, lastAt: null, medianPct: null, p95Pct: null, maxPct: null,
+      count: 0, rejected: 0, unchecked: 0, firstAt: null, lastAt: null, medianPct: null, p95Pct: null, maxPct: null,
       over: { 1: 0, 2: 0, 3: 0, 5: 0 },
     });
   });
@@ -51,6 +51,17 @@ describe('summarizeGaps', () => {
     expect(s.maxPct).toBe(2.0);
     expect(s.over).toEqual({ 1: 10, 2: 0, 3: 0, 5: 0 });
     expect(s.firstAt! < s.lastAt!).toBe(true);
+  });
+
+  it('counts rejected pushes in the stats and keeps unchecked ones out of them', () => {
+    const s = summarizeGaps([
+      entry(1, 0.5), // logged before 22/12/2026: no status
+      { ...entry(1, 0.4), status: 'accepted' },
+      { ...entry(1, 9.7), status: 'rejected' },
+      { ...entry(1, 0), status: 'unchecked', gapPct: null, maxiVenta: null, reason: 'Maxicambios: HTTP 503' },
+    ], NOW);
+    expect(s).toMatchObject({ count: 3, rejected: 1, unchecked: 1, medianPct: 0.5, maxPct: 9.7 });
+    expect(s.over[5]).toBe(1);
   });
 
   it('ignores entries older than 30 days', () => {
