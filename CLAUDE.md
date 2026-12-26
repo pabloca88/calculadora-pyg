@@ -120,10 +120,19 @@ scripts; `frame-src` allows www and bare domains of both houses for the
 - `npm test`: vitest (unit, fixtures in `src/lib/__tests__/fixtures`)
 - `npm run test:e2e`: Playwright against the local dev server (Chromium + a
   WebKit/iPhone layout check)
-- `npm run test:offline`: builds and checks that the production app opens offline.
+- Before a production deploy (all against the production build, no retries; stop
+  `npm run dev` first, both use `.next`):
+  - `npm run test:sanity`: the few `@sanity` tests, under a minute.
+  - `npm run test:regression`: every test, offline and `@sanity` included.
+  - `npm run test:predeploy`: lint, types, unit and the regression suite.
+  - `npm run test:offline`: only the offline and rollback-file tests.
+- Import `test` from `e2e/helpers.ts` in every spec: it mocks the rates and
+  blocks the internet. Only `live-rates.spec.ts` uses live APIs.
+  `e2e/golden-numbers.spec.ts` holds every ₲550.000 figure: edit it only when a
+  change in the numbers was decided.
 - `npm run phone`: serves the production build over HTTPS on the local Wi-Fi, to
-  try it (offline included) on an iPhone. Both rewrite the generated PWA files in
-  `public/`; `npm run phone` puts them back on exit.
+  try it (offline included) on an iPhone. A build rewrites the generated PWA files
+  in `public/`; this and the test commands put them back on exit.
 - `npm run test:live`: Playwright against production. With `source=chaco` it
   doesn't re-read Chaco (the runner is blocked); during business hours it
   requires `source=chaco` and a push < 3 h old; outside them it accepts Maxi.
@@ -134,9 +143,28 @@ scripts; `frame-src` allows www and bare domains of both houses for the
   (`MAX_CHACO_MAXI_GAP_PCT`, alert only; no failure if Maxi can't be read).
 - `npm run report:gaps`: Chaco-vs-Maxi gap summary from the push log (needs `PUSH_TOKEN`).
 - `node --import tsx scripts/push-chaco.ts [--force] [--dry-run]`: manual push.
-- Deploys: `vercel deploy --prod` with the **global** `vercel` CLI (logged in
-  as the project owner; no Git integration). `npx vercel` resolves to a newer
+- Deploys: `npm run test:predeploy` first, then `vercel deploy --prod` with the
+  **global** `vercel` CLI (logged in as the project owner; no Git integration). `npx vercel` resolves to a newer
   CLI that is logged out, so don't use it.
+
+## Before a production deploy (the gate)
+`.github/workflows/predeploy.yml` runs `npm run test:predeploy` on every pull
+request and push to master. On its own it only reports. It blocks a bad deploy
+once these are on (done by the owner, in this order):
+1. Push the branch, open a pull request to master, and wait for the `predeploy`
+   check to pass. GitHub only lists a check after its first run.
+2. GitHub → Settings → Rules → Rulesets → New branch ruleset: Active, empty
+   bypass list, target the default branch. Tick "Require a pull request before
+   merging" (0 approvals) and "Require status checks to pass" with `predeploy`
+   and "Require branches to be up to date before merging".
+3. Vercel → calculadora-pyg → Settings → Git: connect
+   `pabloca88/calculadora-pyg`. In Environments → Production → Branch Tracking,
+   the branch must be `master`. From here, merging to master deploys.
+4. Optional second lock: Vercel → Settings → Build and Deployment → Deployment
+   Checks → Add Checks → GitHub → `predeploy`.
+
+Then stop using `vercel deploy --prod`: it publishes whatever is on the laptop
+and skips the gate. The exception is the rollback below.
 
 ## Removing the service worker (rollback)
 Redeploying a version from before 26/12/2026, or Vercel's Instant Rollback to
@@ -155,6 +183,10 @@ one, leaves phones stuck on the last saved app. Instead:
 4. Each phone gets the published version on its **second** open with internet.
    Keep both changes in later deploys: a phone that hasn't opened since still
    needs them. Saved rates and the calibration are kept.
+
+This can't pass the gate: the offline and rollback-kit tests fail once the
+service worker is off. Deploy it with `vercel deploy --prod`. To keep it on
+master, delete `e2e/offline.spec.ts` and `src/lib/__tests__/rollbackKit.test.ts`.
 
 ## Secrets
 - `PUSH_TOKEN`: in Vercel (production) and in `.env.local` (gitignored). The
