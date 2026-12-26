@@ -22,6 +22,9 @@ function measureSideStrip() {
     const isLeft = isClosed && screen.orientation?.angle === 90;
     root.style.setProperty('--strip-left', `${isLeft ? strip : 0}px`);
     root.style.setProperty('--strip-right', `${isLeft ? 0 : strip}px`);
+    // Folding can leave the page scrolled sideways, flush against the left edge,
+    // with nothing to scroll back to. (Zoomed in, sideways scroll is the user's.)
+    if (window.scrollX !== 0 && window.visualViewport?.scale === 1) window.scrollTo(0, window.scrollY);
   };
   // Folding and turning change the sizes and the angle at different moments.
   const measureTwice = () => {
