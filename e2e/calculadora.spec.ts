@@ -1,4 +1,4 @@
-import { test, expect, RATE_OK, fulfillJson, enterAmount, waitForRates, amountIn } from './helpers';
+import { test, expect, RATE_OK, fulfillJson, enterAmount, haveWallets, openMyWallets, waitForRates, amountIn } from './helpers';
 import type { Page } from '@playwright/test';
 
 // ─── HELPERS ────────────────────────────────────────────────────────────────
@@ -166,12 +166,12 @@ test('T10b - La API /api/v1/rates (apps nativas) respeta el contrato y coincide 
 // GRUPO 4: CARDS DE MÉTODOS DE PAGO
 // ════════════════════════════════════════════════════════════════════════════
 
-test('T12 - Se muestran exactamente 4 cards de métodos de pago', async ({ page }) => {
+test('T12 - Sin billeteras marcadas se muestran 2 cards: tarjeta del banco y efectivo', async ({ page }) => {
   await page.goto('/');
   await waitForRates(page);
   await enterAmount(page, '100000');
   const cards = page.locator('.payment-card');
-  await expect(cards).toHaveCount(4);
+  await expect(cards.locator('.payment-card-title')).toHaveText(['Tarjeta banco argentino', 'Efectivo USD']);
 });
 
 test('T13 - La card Tarjeta banco argentino muestra Dólar Tarjeta +30%', async ({ page }) => {
@@ -226,23 +226,19 @@ test('T15 - Badge "⭐ Más barato" aparece en al menos una card', async ({ page
   await expect(badge).toBeVisible();
 });
 
-test('T16 - Cambiar billetera entre ARQ y Payoneer actualiza la card', async ({ page }) => {
+test('T16 - Marcar una billetera agrega su card; desmarcarla la saca', async ({ page }) => {
   await page.goto('/');
   await waitForRates(page);
   await enterAmount(page, '100000');
-  // Get current wallet card value (3ra card: tarjeta banco, Mercado Pago, [billetera])
-  const walletCard = page.locator('.payment-card').nth(2);
-  const text1 = (await walletCard.textContent()) ?? '';
+  const payoneer = page.locator('.payment-card').filter({ hasText: 'Payoneer' });
+  await expect(payoneer).toHaveCount(0);
 
-  // Switch to Payoneer
-  const selector = page.locator('select').first();
-  await selector.selectOption('payoneer');
-  await expect(walletCard).toContainText('Payoneer');
-
-  const text2 = (await walletCard.textContent()) ?? '';
-  // Card content should have changed
-  expect(text1).not.toBe(text2);
-  expect(text2).toMatch(/Payoneer/i);
+  await openMyWallets(page);
+  const checkbox = page.getByRole('checkbox', { name: 'Payoneer' });
+  await checkbox.check();
+  await expect(payoneer).toContainText('Tasa Mastercard +1.8%');
+  await checkbox.uncheck();
+  await expect(payoneer).toHaveCount(0);
 });
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -413,13 +409,13 @@ test('T22c - Una tasa del local fuera de 4.000–10.000 avisa, no se usa y no se
 
   await rateInput.fill('59');
   await expect(alert).toContainText('entre ₲4.000 y ₲10.000');
-  await expect(page.locator('.payment-card')).toHaveCount(4);
+  await expect(page.locator('.payment-card')).toHaveCount(2);
   await expect(usdValue).toHaveText('96,49');
   expect(await saved()).toBeNull();
 
   await rateInput.fill('5900');
   await expect(alert).toHaveCount(0);
-  await expect(page.locator('.payment-card')).toHaveCount(5);
+  await expect(page.locator('.payment-card')).toHaveCount(3);
   await expect(usdValue).toHaveText('96,49');
   expect(await saved()).toContain('5.900');
 });
@@ -438,10 +434,12 @@ test('T22d - La tasa del local vuelve al reabrir, pero no después de 12 horas',
 });
 
 test('T22e - Calibrar DollarApp con "16.69" USD (punto decimal) da ₲5.991,61/USD, no ₲59,92', async ({ page }) => {
+  await haveWallets(page, 'arq-dolarapp');
   await page.route('**/api/pyg-rates', fulfillJson(RATE_OK));
   await page.goto('/');
   await expect(page.locator('.casa-cambio-input-label')).toContainText('5.700', { timeout: 15000 });
 
+  await openMyWallets(page);
   const calib = page.locator('.calib-section');
   await calib.getByRole('button', { name: /Registrar operación real/ }).click();
   await calib.getByPlaceholder('Monto pagado en Gs').fill('100000');
@@ -454,6 +452,7 @@ test('T22e - Calibrar DollarApp con "16.69" USD (punto decimal) da ₲5.991,61/U
 });
 
 test('T25 - DollarApp sin calibrar no compite por "Más barato"; calibrado, compite con la tasa estimada', async ({ page }) => {
+  await haveWallets(page, 'arq-dolarapp');
   await page.route('**/api/pyg-rates', fulfillJson(RATE_OK));
   await page.route('https://dolarapi.com/**', fulfillJson([
     { casa: 'oficial', compra: 1525, venta: 1575 },

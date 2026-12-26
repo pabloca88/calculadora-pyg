@@ -19,7 +19,6 @@ export const saveCalculatorData = (data: Partial<SavedCalculatorData>): void => 
       customRate: data.customRate ?? 0,
       selectedFee: data.selectedFee ?? 0,
       customFeeValue: data.customFeeValue ?? '',
-      selectedWallet: data.selectedWallet ?? 'arq',
       selectedExchange: data.selectedExchange ?? 'chaco',
       lastSave: new Date().toISOString(),
     };

@@ -23,6 +23,7 @@ import { formatNumber, parseNumber } from './format';
 import { isRateInRange } from './pygScraping';
 import { parseShopRate, readShopRate, saveShopRate } from './shopRate';
 import { readTouristChoices, saveTouristChoices, type TouristChoices } from './touristDiscount';
+import { readMyWallets, saveMyWallets } from './wallets';
 
 const DEFAULT_ARS_RATES: ARSRates = {
   oficial: null,
@@ -50,7 +51,7 @@ export const useCalculator = () => {
   const [touristChoices, setTouristChoices] = useState<TouristChoices>({});
   const [selectedFee, setSelectedFee] = useState<number | 'custom'>(0);
   const [feeCustomValue, setFeeCustomValue] = useState('');
-  const [selectedWallet, setSelectedWallet] = useState('arq');
+  const [myWallets, setMyWallets] = useState<string[]>([]);
   const [selectedExchange, setSelectedExchange] = useState<'chaco' | 'custom'>('chaco');
   const [arsRates, setArsRates] = useState<ARSRates>(DEFAULT_ARS_RATES);
   const [arsFreshness, setArsFreshness] = useState<RateFreshness>({ fetchedAt: null, fromCache: false });
@@ -81,6 +82,7 @@ export const useCalculator = () => {
     setIgnoredCalibrations({ arq: isStoredCalibrationOutOfRange('arq'), wallbit: isStoredCalibrationOutOfRange('wallbit') });
     setShopRateText(readShopRate() ?? '');
     setTouristChoices(readTouristChoices());
+    setMyWallets(readMyWallets());
 
     const saved = loadCalculatorData();
     if (!saved) return;
@@ -96,7 +98,6 @@ export const useCalculator = () => {
         setSelectedFee(saved.selectedFee);
       }
     }
-    if (saved.selectedWallet) setSelectedWallet(saved.selectedWallet);
     if (saved.selectedExchange) setSelectedExchange(saved.selectedExchange);
   }, []);
 
@@ -166,10 +167,9 @@ export const useCalculator = () => {
       rateChaco: parseNumber(rateChaco),
       selectedFee,
       customFeeValue: feeCustomValue,
-      selectedWallet,
       selectedExchange,
     });
-  }, [pygAmount, rateChaco, shopRate, arsRates, selectedFee, feeCustomValue, selectedWallet, selectedExchange]);
+  }, [pygAmount, rateChaco, shopRate, arsRates, selectedFee, feeCustomValue, selectedExchange]);
 
   const refreshAll = useCallback(async () => {
     lastRefreshRef.current = Date.now();
@@ -231,6 +231,12 @@ export const useCalculator = () => {
     saveTouristChoices(choices);
   };
 
+  const setHasWallet = (methodId: string, hasIt: boolean) => {
+    const ids = hasIt ? [...myWallets, methodId] : myWallets.filter((id) => id !== methodId);
+    setMyWallets(ids);
+    saveMyWallets(ids);
+  };
+
   const toggleExpansion = (widget: string) => {
     setExpansions((prev) => ({ ...prev, [widget]: !prev[widget] }));
   };
@@ -286,8 +292,8 @@ export const useCalculator = () => {
     setShowEmptyState,
     setArsRates,
     isError,
-    selectedWallet,
-    setSelectedWallet,
+    myWallets,
+    setHasWallet,
     selectedExchange,
     setSelectedExchange,
   };

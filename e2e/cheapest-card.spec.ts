@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, fulfillJson, enterAmount } from './helpers';
+import { test, expect, fulfillJson, enterAmount, haveWallets } from './helpers';
 
 /** The cheapest method is stated right under the amount, before anything else. */
 
@@ -51,6 +51,7 @@ test('winner in dollars: method, U$D amount and its AR$ equivalent, same as its 
 });
 
 test('winner in pesos (calibrated DollarApp): AR$ amount, no "≈" row', async ({ page }) => {
+  await haveWallets(page, 'arq-dolarapp');
   await page.addInitScript(() => localStorage.setItem('pyg_calc_effective_dollarapp',
     JSON.stringify({ rate: 6250, measuredAt: '2026-12-20', ventaAtCalibration: 6180 })));
   await open(page);
@@ -89,6 +90,7 @@ test('closed iPhone Duo (298px card): method and amount share a row', async ({ p
 
 test('a tie shows both methods', async ({ page }) => {
   // A calibrated DollarApp at exactly the compra costs the same as cash dollars.
+  await haveWallets(page, 'arq-dolarapp');
   await page.addInitScript(() => localStorage.setItem('pyg_calc_effective_dollarapp',
     JSON.stringify({ rate: 5900, measuredAt: '2026-12-20', ventaAtCalibration: 6180 })));
   await open(page);

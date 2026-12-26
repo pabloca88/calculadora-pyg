@@ -52,6 +52,15 @@ export async function enterAmount(page: Page, amount: string) {
   }).toPass({ timeout: 15000 });
 }
 
+type WalletId = 'mercado-pago' | 'arq-dolarapp' | 'payoneer' | 'wallbit';
+
+/** Before opening the page: the wallets this user already marked as "las tengo". */
+export const haveWallets = (page: Page, ...ids: WalletId[]) =>
+  page.addInitScript((saved) => localStorage.setItem('my_wallets_v1', JSON.stringify(saved)), ids);
+
+/** Opens the "Mis billeteras" list, where wallets are marked and calibrated. */
+export const openMyWallets = (page: Page) => page.getByRole('button', { name: /Mis billeteras/ }).click();
+
 /**
  * Both rates have answered. They come from two separate requests, so waiting
  * for only one leaves the other's amounts at "-" (NaN once parsed).
@@ -68,6 +77,7 @@ export async function amountIn(locator: Locator): Promise<number> {
 }
 
 export async function expectFitsViewport(page: Page, width: number) {
+  await haveWallets(page, 'mercado-pago', 'arq-dolarapp', 'payoneer', 'wallbit');
   await page.route('**/api/pyg-rates', fulfillJson(RATE_OK));
   await page.goto('/');
   // Wait until the app is hydrated and the mocked rate is applied before
@@ -79,6 +89,7 @@ export async function expectFitsViewport(page: Page, width: number) {
   // Expand every payment card and the exchange-house section (worst case).
   for (const header of await page.locator('.payment-card-header').all()) await header.click();
   await page.locator('.casa-cambio-header').click();
+  await openMyWallets(page);
 
   const overflow = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
@@ -86,7 +97,7 @@ export async function expectFitsViewport(page: Page, width: number) {
   }));
   expect(overflow.scrollWidth, `horizontal scroll at ${width}px`).toBeLessThanOrEqual(overflow.clientWidth);
 
-  const selectors = ['.header', '.header-title-row', '.result-box', '.payment-card', '.shop-rate', 'input', 'select'];
+  const selectors = ['.header', '.header-title-row', '.result-box', '.payment-card', '.shop-rate', '.wallets-toggle', '.calib-section', 'input'];
   for (const selector of selectors) {
     for (const el of await page.locator(selector).all()) {
       if (!(await el.isVisible())) continue;

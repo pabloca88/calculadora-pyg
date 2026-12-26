@@ -27,7 +27,6 @@ export interface SavedCalculatorData {
   customRate: number;
   selectedFee: number | 'custom';
   customFeeValue: string;
-  selectedWallet: string;
   selectedExchange?: 'chaco' | 'custom';
   lastSave: string;
 }

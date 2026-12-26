@@ -133,7 +133,7 @@ export const SHOP_RATE_METHOD: PaymentMethod = {
   note: 'Pagás con dólares en el local, a la tasa que te toma el local.',
 };
 
-// Card fija (no seleccionable): Mercado Pago cobra Dólar Tarjeta igual que un banco.
+// Mercado Pago cobra Dólar Tarjeta igual que un banco.
 export const MERCADO_PAGO_METHOD: PaymentMethod = {
   id: 'mercado-pago',
   name: 'Mercado Pago',
@@ -144,7 +144,7 @@ export const MERCADO_PAGO_METHOD: PaymentMethod = {
   note: 'Mercado Pago aplica Dólar Tarjeta igual que un banco tradicional al pagar en el exterior.',
 };
 
-// Billetera virtual seleccionable desde el dropdown "Billetera Virtual"
+// The other wallets the user can mark as theirs (see wallets.ts)
 export const WALLET_METHODS: Record<'arq' | 'payoneer' | 'wallbit', PaymentMethod> = {
   arq: {
     id: 'arq-dolarapp',
@@ -153,7 +153,7 @@ export const WALLET_METHODS: Record<'arq' | 'payoneer' | 'wallbit', PaymentMetho
     network: 'Mastercard',
     rateType: 'oficial',
     fee: 0,
-    note: 'Usa tasa interbancaria real, sin comisión adicional. Generalmente la opción más económica entre las billeteras virtuales.',
+    note: 'Usa tasa interbancaria real, sin comisión adicional.',
   },
   payoneer: {
     id: 'payoneer',
@@ -297,8 +297,8 @@ export function estimateWallbitRate(
 /** The methods that take part in "cheapest": a wallet with its own rate only when it competes. */
 export const comparableMethods = (
   methods: PaymentMethod[],
-  estimates: Partial<Record<string, WalletRateEstimate>>
-): PaymentMethod[] => methods.filter((m) => estimates[m.id]?.competes ?? true);
+  ownRate: (methodId: string) => WalletRateEstimate | null
+): PaymentMethod[] => methods.filter((m) => ownRate(m.id)?.competes ?? true);
 
 /** "DD/MM" from 'YYYY-MM-DD'. */
 const dayMonth = (isoDate: string): string => isoDate.slice(5).split('-').reverse().join('/');

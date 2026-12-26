@@ -2,9 +2,9 @@
 
 **Guaraníes → Dólares → Pesos.** A mobile-first PWA for Argentines shopping in
 Paraguay: type a price in guaraníes (₲) and see what it costs in USD and in
-Argentine pesos for each way of paying (Argentine bank card / Mercado Pago at
-"Dólar Tarjeta +30%", ARQ/DollarApp, Payoneer or Wallbit, or cash USD), with the
-cheapest option highlighted.
+Argentine pesos for each way of paying: Argentine bank card ("Dólar Tarjeta
++30%"), cash USD and the wallets they say they have (Mercado Pago, ARQ/DollarApp,
+Payoneer, Wallbit), with the cheapest option highlighted.
 
 Production: https://calpyg.vercel.app (also https://calculadora-pyg.vercel.app) · User guide: `/manual.html`
 (the UI is in Spanish; code and docs are in English).
@@ -52,6 +52,7 @@ Production: https://calpyg.vercel.app (also https://calculadora-pyg.vercel.app) 
 | Sanity range 4,000–10,000 Gs for compra and venta, and venta > compra | A regex that drifts onto another currency or row returns plausible-looking numbers; a discarded value (null / HTTP 400) is safer than a wrong one. |
 | No international "market rate" | Shoppers pay the exchange-house rate; a market-rate fallback produced wrong USD amounts. With no rate the UI shows "-" plus a hint to retry or type the shop's rate. |
 | Pushed value is trusted for 3 h | Long enough to cover a missed run or two, short enough that stale data falls back to Maxi. |
+| Only the wallets the user marks ("Mis billeteras") | A wallet they don't have is noise and can't be the cheapest for them; every marked one competes. |
 | Tourist discount (÷ 1,1) per payment method | The law ties it to the buyer and the shop, not to the payment, so every method gets it; one a shop refuses can be unticked. |
 | One "Tasa del local" field (12 h), range-checked | The user can type the rate the shop actually takes; it never replaces the reference rate unless there is none, and outside 4,000–10,000 it is rejected. |
 | Branding in `src/config/brand.ts` | The manifest and metadata are generated from it, so a sibling app (CalBra) only changes that file and `public/brand/`. |

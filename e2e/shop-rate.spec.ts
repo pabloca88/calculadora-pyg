@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, fulfillJson, enterAmount, waitForRates, REFERENCE_PYG } from './helpers';
+import { test, expect, fulfillJson, enterAmount, haveWallets, waitForRates, REFERENCE_PYG } from './helpers';
 
 /** The shop's own rate takes part in "Más barato" like any other method. */
 
@@ -35,12 +35,13 @@ test('a shop at ₲5.900 wins over a house that buys at ₲5.460', { tag: '@sani
 test('a shop at ₲5.900 loses to a house that buys at ₲6.000', async ({ page }) => {
   await open(page, 6000);
   await rateField(page).fill('5900');
-  await expect(page.locator('.payment-card')).toHaveCount(5);
+  await expect(page.locator('.payment-card')).toHaveCount(3);
   await expect(cheapest(page)).toHaveText(['⭐ Más barato', 'Efectivo USD · U$D 91,67', '≈ AR$151.708']);
   await expect(winners(page)).toHaveText(['Efectivo USD']);
 });
 
 test('the shop also competes with a calibrated DollarApp', async ({ page }) => {
+  await haveWallets(page, 'arq-dolarapp');
   await page.addInitScript(() => localStorage.setItem('pyg_calc_effective_dollarapp',
     JSON.stringify({ rate: 6250, measuredAt: '2026-12-20', ventaAtCalibration: 6180 })));
   await open(page);
@@ -50,7 +51,7 @@ test('the shop also competes with a calibrated DollarApp', async ({ page }) => {
   await rateField(page).fill('6300');
   await expect(winners(page)).toHaveText([SHOP]);
   // The shop's rate says nothing about the market: DollarApp's estimate stays.
-  await expect(page.locator('.payment-card').nth(2).locator('.payment-card-value')).toHaveText('AR$145.640,00');
+  await expect(page.locator('.payment-card').nth(1).locator('.payment-card-value')).toHaveText('AR$145.640,00');
 });
 
 test('same rate as the house pays (₲5.900 on 26/12/2026) → both are shown as cheapest', async ({ page }) => {
@@ -66,11 +67,11 @@ test('clearing the field, or a rate out of range, takes the shop out', async ({ 
   await expect(winners(page)).toHaveText([SHOP]);
   await rateField(page).fill('59000');
   await expect(winners(page)).toHaveText(['Efectivo USD']);
-  await expect(page.locator('.payment-card')).toHaveCount(4);
+  await expect(page.locator('.payment-card')).toHaveCount(2);
   await rateField(page).fill('5900');
   await page.getByRole('button', { name: 'Borrar' }).click();
   await expect(rateField(page)).toHaveValue('');
-  await expect(page.locator('.payment-card')).toHaveCount(4);
+  await expect(page.locator('.payment-card')).toHaveCount(2);
   await expect(winners(page)).toHaveText(['Efectivo USD']);
 });
 
@@ -98,8 +99,8 @@ for (const width of [298, 320, 390]) {
  * the house and at the shop, which tie.
  */
 test('typical tourist: every method without IVA, Wallbit wins', { tag: '@sanity' }, async ({ page }) => {
+  await haveWallets(page, 'mercado-pago', 'wallbit');
   await open(page);
-  await page.locator('#wallet-select').selectOption('wallbit');
   await rateField(page).fill('5900');
   await page.getByRole('switch', { name: 'Descuento turista (sin IVA)' }).click();
 
@@ -120,8 +121,8 @@ test('typical tourist: every method without IVA, Wallbit wins', { tag: '@sanity'
 test('typical tourist who calibrated Wallbit at ₲6.250: it wins by more', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('pyg_calc_effective_wallbit',
     JSON.stringify({ rate: 6250, measuredAt: new Date().toISOString().slice(0, 10), ventaAtCalibration: 6180 })));
+  await haveWallets(page, 'mercado-pago', 'wallbit');
   await open(page);
-  await page.locator('#wallet-select').selectOption('wallbit');
   await rateField(page).fill('5900');
   await page.getByRole('switch', { name: 'Descuento turista (sin IVA)' }).click();
   await expect(page.locator('.payment-card-value')).toHaveText(['AR$174.069,58', 'AR$174.069,58', 'U$D 80,00', 'U$D 84,75', 'U$D 84,75']);

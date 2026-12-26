@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, fulfillJson, enterAmount, waitForRates, REFERENCE_PYG } from './helpers';
+import { test, expect, fulfillJson, enterAmount, haveWallets, waitForRates, REFERENCE_PYG } from './helpers';
 
 /**
  * One switch takes the IVA (÷ 1,1) out of the price for every payment method; one
@@ -12,7 +12,8 @@ const boxes = (page: Page) => page.locator('.result-box-value');
 const values = (page: Page) => page.locator('.payment-card-value');
 const OFF = ['AR$191.476,54', 'AR$191.476,54', 'AR$151.934,97', 'U$D 93,22', 'U$D 93,22'];
 
-const open = async (page: Page) => {
+const open = async (page: Page, ...wallets: Parameters<typeof haveWallets>[1][]) => {
+  await haveWallets(page, 'mercado-pago', 'arq-dolarapp', ...wallets);
   await page.goto('/');
   await waitForRates(page);
   await enterAmount(page, '550000');
@@ -79,11 +80,10 @@ test('the choice per method is remembered, the switch is not', async ({ page }) 
 for (const width of [322, 390]) { // 322 px: the closed Duo's 298 px card
   test(`the switch on fits at ${width}px, with rows of at least 44px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
-    await open(page);
-    await page.locator('#wallet-select').selectOption('wallbit');
+    await open(page, 'payoneer', 'wallbit');
     await enterAmount(page, '999999999');
     await tourist(page).click();
-    for (const row of await page.locator('.tourist-method').all()) {
+    for (const row of await page.locator('.tourist-methods .check-row').all()) {
       expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);

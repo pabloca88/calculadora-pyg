@@ -30,7 +30,7 @@ const cheapest = (estimate: WalletRateEstimate) =>
   getCheapestMethodIds(
     (id) => (id === 'arq-dolarapp' ? PYG / estimate.rate : PYG / VENTA),
     ARS,
-    comparableMethods(cards, { 'arq-dolarapp': estimate })
+    comparableMethods(cards, (id) => (id === 'arq-dolarapp' ? estimate : null))
   );
 
 const daysAgo = (days: number) => new Date(NOW - days * 86_400_000).toISOString().slice(0, 10);
@@ -73,7 +73,7 @@ describe('DollarApp estimate — rules', () => {
   it('legacy calibration older than 30 days is shown but stops competing', () => {
     const e = estimateDollarAppRate({ rate: 6020.5, measuredAt: daysAgo(31) }, VENTA, NOW);
     expect(e).toMatchObject({ rate: 6020.5, competes: false, kind: 'unadjusted', needsRecalibration: true });
-    expect(comparableMethods(cards, { 'arq-dolarapp': e }).map((m) => m.id)).not.toContain('arq-dolarapp');
+    expect(comparableMethods(cards, (id) => (id === 'arq-dolarapp' ? e : null)).map((m) => m.id)).not.toContain('arq-dolarapp');
   });
 
   it('a stored venta outside 4.000–10.000 is ignored (treated as legacy)', () => {
@@ -83,7 +83,7 @@ describe('DollarApp estimate — rules', () => {
 
   it('Payoneer is never filtered', () => {
     const e = estimateDollarAppRate(null, VENTA, NOW);
-    expect(comparableMethods([WALLET_METHODS.payoneer], { 'arq-dolarapp': e })).toEqual([WALLET_METHODS.payoneer]);
+    expect(comparableMethods([WALLET_METHODS.payoneer], (id) => (id === 'arq-dolarapp' ? e : null))).toEqual([WALLET_METHODS.payoneer]);
   });
 });
 

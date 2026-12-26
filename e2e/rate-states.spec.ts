@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, fulfillJson, enterAmount } from './helpers';
+import { test, expect, fulfillJson, enterAmount, haveWallets, openMyWallets } from './helpers';
 
 /** What the page says about its rates: live, saved, the shop's or missing. */
 
@@ -102,7 +102,7 @@ test.describe('rate status', () => {
     await expect(box(page, 0).locator('.result-box-label')).toHaveText('✏️ tasa del local');
     await expect(page.locator('.payment-card').last().locator('.payment-card-label')).toHaveText('Tasa del local ₲5.900 · ≈ AR$154.279,66');
     await expect(page.locator('.cheapest-card')).toContainText('Efectivo USD (tasa del local) · U$D 93,22');
-    await expect(page.locator('.payment-card-title')).toHaveText(['Tarjeta banco argentino', 'Mercado Pago', 'ARQ / DollarApp', 'Efectivo USD (tasa del local)']);
+    await expect(page.locator('.payment-card-title')).toHaveText(['Tarjeta banco argentino', 'Efectivo USD (tasa del local)']);
 
     // The house's rate takes over as soon as there is one.
     await page.route('**/api/pyg-rates', fulfillJson(PYG));
@@ -113,6 +113,7 @@ test.describe('rate status', () => {
 });
 
 test.describe('DollarApp calibration guard', () => {
+  test.beforeEach(({ page }) => haveWallets(page, 'arq-dolarapp'));
   const CALIBRATION_KEY = 'pyg_calc_effective_dollarapp';
   const stored = (page: Page) => page.evaluate((key) => localStorage.getItem(key), CALIBRATION_KEY);
   const arqCard = (page: Page) => page.locator('.payment-card').filter({ hasText: 'DollarApp' });
@@ -123,8 +124,9 @@ test.describe('DollarApp calibration guard', () => {
     await page.goto('/');
     await expect(box(page, 0).locator('.result-box-label')).toHaveText('🟢 en vivo');
     await enterAmount(page, '550000');
+    await openMyWallets(page);
 
-    const calib = page.locator('.calib-section');
+    const calib = page.locator('#calib-arq');
     await calib.getByRole('button', { name: /Registrar operación real/ }).click();
     await calib.getByRole('button', { name: 'Guardar tasa' }).click();
     await expect(calib.getByRole('alert')).toContainText('Completá los dos montos');
@@ -151,8 +153,9 @@ test.describe('DollarApp calibration guard', () => {
     await page.goto('/');
     await expect(box(page, 0).locator('.result-box-label')).toHaveText('🟢 en vivo');
     await enterAmount(page, '550000');
+    await openMyWallets(page);
 
-    await expect(page.locator('.calib-section').getByRole('status')).toContainText('fuera de rango');
+    await expect(page.locator('#calib-arq').getByRole('status')).toContainText('fuera de rango');
     await expect(arqCard(page)).toContainText('fuera de rango');
     await expect(arqCard(page).locator('.payment-card-label')).toContainText('valor de referencia');
     await expect(cashBadge(page)).toBeVisible();
@@ -173,7 +176,8 @@ test.describe('DollarApp calibration guard', () => {
     await page.goto('/');
     await expect(box(page, 0).locator('.result-box-label')).toHaveText('🟢 en vivo');
     await enterAmount(page, '550000');
-    const calib = page.locator('.calib-section');
+    await openMyWallets(page);
+    const calib = page.locator('#calib-arq');
     const remove = calib.getByRole('button', { name: 'Borrar calibración' });
     await expect(remove).toHaveCount(0);
     await calib.getByRole('button', { name: /Registrar operación real/ }).click();
@@ -197,15 +201,16 @@ test.describe('Wallbit calibration', () => {
   const KEY = 'pyg_calc_effective_wallbit';
   const stored = (page: Page, key = KEY) => page.evaluate((k) => localStorage.getItem(k), key);
   const card = (page: Page) => page.locator('.payment-card').filter({ hasText: 'Wallbit' });
-  const calib = (page: Page) => page.locator('.calib-section');
+  const calib = (page: Page) => page.locator('#calib-wallbit');
   const label = (page: Page) => card(page).locator('.payment-card-label');
 
   const open = async (page: Page) => {
+    await haveWallets(page, 'arq-dolarapp', 'wallbit');
     await mockOnline(page);
     await page.goto('/');
     await expect(box(page, 0).locator('.result-box-label')).toHaveText('🟢 en vivo');
     await enterAmount(page, '550000');
-    await page.locator('#wallet-select').selectOption('wallbit');
+    await openMyWallets(page);
   };
   const register = async (page: Page, gs: string, usd: string) => {
     const form = calib(page).getByPlaceholder('Monto pagado en Gs');
@@ -236,7 +241,7 @@ test.describe('Wallbit calibration', () => {
 
     await page.reload();
     await enterAmount(page, '550000');
-    await page.locator('#wallet-select').selectOption('wallbit');
+    await openMyWallets(page);
     await expect(card(page).locator('.payment-card-value')).toHaveText('U$D 88,00');
 
     page.once('dialog', async (dialog) => {
@@ -258,15 +263,14 @@ test.describe('Wallbit calibration', () => {
     await expect(card(page).locator('.cheapest-badge')).toBeVisible();
   });
 
-  test('amounts typed for one wallet are not carried over to the other', async ({ page }) => {
+  test('each wallet has its own form: amounts typed in one never reach the other', async ({ page }) => {
     await open(page);
+    const arq = page.locator('#calib-arq');
     await calib(page).getByRole('button', { name: /Registrar operación real/ }).click();
     await calib(page).getByPlaceholder('Monto pagado en Gs').fill('100000');
-    await page.locator('#wallet-select').selectOption('arq');
-    await expect(calib(page)).toContainText('Tasa DollarApp:');
-    await expect(calib(page).getByPlaceholder('Monto pagado en Gs')).toHaveValue('');
-    await page.locator('#wallet-select').selectOption('payoneer');
-    await expect(calib(page)).toHaveCount(0);
+    await arq.getByRole('button', { name: /Registrar operación real/ }).click();
+    await expect(arq.getByPlaceholder('Monto pagado en Gs')).toHaveValue('');
+    await expect(calib(page).getByPlaceholder('Monto pagado en Gs')).toHaveCount(0); // one form at a time
   });
 });
 
@@ -295,7 +299,7 @@ test.describe('no rate at all', () => {
     await mockOnline(page);
     await retry(page).click();
     await expect(box(page, 0).locator('.result-box-value')).toHaveText('89,00');
-    await expect(page.locator('.payment-card')).toHaveCount(4);
+    await expect(page.locator('.payment-card')).toHaveCount(2);
     await expect(page.locator('.cheapest-card')).toContainText('Efectivo USD');
     await expect(retry(page)).toHaveCount(0);
   });

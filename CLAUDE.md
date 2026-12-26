@@ -1,5 +1,10 @@
 # CalPyg
 
+> **Product principle (26/12/2026):** the user types the price in guaraníes and
+> sees it in dollars and pesos, nothing more. Everything shop-specific (discounts,
+> promos, which methods a shop takes) is the user's call, because it varies by
+> shop.
+
 Next.js (App Router) PWA on Vercel: converts guaraníes → USD → ARS and compares
 Argentine payment methods. Production: https://calpyg.vercel.app (the old
 https://calculadora-pyg.vercel.app keeps working and is what the push script
@@ -74,8 +79,13 @@ cached in memory (30 min). The resolution and the scraping cache live in
 - **Single reference rate = Chaco VENTA (decided 13/10/2026).** One house, one
   number: the U$D box, AR$ Oficial, Tarjeta +30% and every card or wallet use
   `rate.venta` (the Maxi fallback uses its venta too).
-- **Wallbit (added 26/12/2026)** is a third wallet in the selector: a USD balance,
-  so its card is in U$D. The user calibrates it with a real purchase, like
+- **"Mis billeteras" (decided 26/12/2026):** Mercado Pago, ARQ/DollarApp, Payoneer
+  and Wallbit show only when the user marks them as "las tengo"
+  (`src/lib/wallets.ts`, saved in `my_wallets_v1`). None is marked by default, and
+  what the old one-wallet selector saved is not read. Every marked wallet takes
+  part in "Más barato" (DollarApp once calibrated, see below). The Argentine bank
+  card and cash always show. Unmarking a wallet keeps its calibration.
+- **Wallbit (added 26/12/2026)** is a USD balance, so its card is in U$D. The user calibrates it with a real purchase, like
   DollarApp: same rules, range and "Borrar calibración", own key
   (`pyg_calc_effective_wallbit`), fee already inside. Without a calibration it
   uses venta ÷ 1,02 (`estimateWallbitRate`), labelled "estimado, +2% incluido",
