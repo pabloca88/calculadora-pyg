@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
 import { brand } from '@/config/brand';
+import RegisterServiceWorker from './RegisterServiceWorker';
 
 const inter = Inter({ subsets: ['latin'] });
 
@@ -45,6 +46,7 @@ export default function RootLayout({
     <html lang={brand.locale}>
       <body className={inter.className}>
         {children}
+        <RegisterServiceWorker />
       </body>
     </html>
   );

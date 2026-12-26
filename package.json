@@ -17,6 +17,8 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:headed": "playwright test --headed",
+    "test:offline": "playwright test --config=playwright.offline.config.ts",
+    "phone": "node scripts/phone-test.mjs",
     "test:live": "playwright test --config=playwright.live.config.ts",
     "report:gaps": "node --import tsx scripts/rate-gap-report.ts",
     "precommit": "npm run test && npm run test:e2e"

@@ -256,7 +256,7 @@ export default function Page() {
     <div className="container">
       <header className="header">
         <div className="header-title-row">
-          <Image src={brand.images.headerLogo} width={28} height={28} alt="" className="header-logo" priority />
+          <Image src={brand.images.headerLogo} width={28} height={28} alt="" className="header-logo" priority unoptimized />
           <h1>{brand.name}</h1>
         </div>
         <p className="header-subtitle">{brand.subtitle}</p>

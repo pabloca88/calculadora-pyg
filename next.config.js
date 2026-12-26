@@ -5,8 +5,18 @@ const withPWA = require('next-pwa')({
   // by the page, so they don't need to be precached by the service worker.
   publicExcludes: ['!noprecache/**/*', '!brand/icon-*.png', '!brand/og.jpg'],
   disable: process.env.NODE_ENV === 'development',
-  register: true,
+  // next-pwa registers from the Pages Router bundle, which App Router pages
+  // never load: src/app/RegisterServiceWorker.tsx does it instead.
+  register: false,
   skipWaiting: true,
+  // Precache "/" together with the scripts of the same build, so the app opens
+  // without internet (and at once on a bad connection). After a deploy, the
+  // first open still shows the previous build; the next one shows the new one.
+  dynamicStartUrl: false,
+  // Shared links add these; they must still match the precached "/".
+  ignoreURLParametersMatching: [/^utm_/, /^fbclid$/],
+  // Next doesn't serve this file: its 404 made the whole install fail.
+  buildExcludes: [/app-build-manifest\.json$/],
   fallbacks: {
     document: '/offline.html'
   },

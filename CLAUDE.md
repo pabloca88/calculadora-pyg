@@ -100,6 +100,10 @@ cached in memory (30 min). The resolution and the scraping cache live in
   Otherwise the number stays but is dated: "🟡 sin conexión · tasa del DD/MM
   HH:MM" (Paraguay time). A typed venta says "tasa manual". The service worker
   must not cache dolarapi.com: it would pass an old rate off as fresh.
+- **Opens without internet:** the service worker precaches "/" with its scripts
+  (registered by `src/app/RegisterServiceWorker.tsx`, production only). To undo
+  it, deploy a `sw.js` that unregisters itself: redeploying a build from before
+  26/12/2026 would leave phones stuck on the last saved version.
 - Sanity everywhere (parsers and push): compra and venta in **4,000–10,000** and
   venta > compra; otherwise discarded (null / 400).
 - Neutral UI: the main card never names Chaco/Maxi and never says "compra":
@@ -117,6 +121,10 @@ scripts; `frame-src` allows www and bare domains of both houses for the
 - `npm test`: vitest (unit, fixtures in `src/lib/__tests__/fixtures`)
 - `npm run test:e2e`: Playwright against the local dev server (Chromium + a
   WebKit/iPhone layout check)
+- `npm run test:offline`: builds and checks that the production app opens offline.
+- `npm run phone`: serves the production build over HTTPS on the local Wi-Fi, to
+  try it (offline included) on an iPhone. Both rewrite the generated PWA files in
+  `public/`; `npm run phone` puts them back on exit.
 - `npm run test:live`: Playwright against production. With `source=chaco` it
   doesn't re-read Chaco (the runner is blocked); during business hours it
   requires `source=chaco` and a push < 3 h old; outside them it accepts Maxi.

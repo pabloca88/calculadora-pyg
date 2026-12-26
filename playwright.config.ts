@@ -6,7 +6,8 @@ export default defineConfig({
   // ${LIVE_BASE_URL}), no contra el dev server local — corre aparte con
   // `npm run test:live` (ver playwright.live.config.ts), nunca en este run
   // normal ni en el pre-push hook.
-  testIgnore: ['**/live-rates.spec.ts'],
+  // offline.spec.ts needs the production build: `npm run test:offline`.
+  testIgnore: ['**/live-rates.spec.ts', '**/offline.spec.ts'],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: 1,
