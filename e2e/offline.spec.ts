@@ -1,3 +1,4 @@
+import { readFileSync, writeFileSync } from 'node:fs';
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import { fulfillJson, enterAmount } from './helpers';
 
@@ -73,4 +74,24 @@ test('the service worker never stores a rate', async ({ context, page }) => {
   });
   expect(stored.length).toBeGreaterThan(0);
   expect(stored.filter((url) => /dolarapi|\/api\/(?!.*\.js)/.test(url))).toEqual([]);
+});
+
+// Last on purpose: it swaps the built public/sw.js, and puts it back.
+test('the rollback file removes the service worker and keeps the saved data', async ({ context, page }) => {
+  await openOnline(context, page);
+  await enterAmount(page, '550000');
+  const built = readFileSync('public/sw.js');
+  writeFileSync('public/sw.js', readFileSync('scripts/rollback/sw.js'));
+  try {
+    await page.evaluate(async () => { await (await navigator.serviceWorker.ready).update(); });
+    await expect.poll(() => page.evaluate(async () => ({
+      workers: (await navigator.serviceWorker.getRegistrations()).length,
+      caches: (await caches.keys()).length,
+    }))).toEqual({ workers: 0, caches: 0 });
+    // The open page keeps working and nothing the user saved is lost.
+    await expect(box(page, 0).locator('.result-box-value')).toHaveText('89,00');
+    expect(await page.evaluate(() => localStorage.getItem('pyg_calc_house_rates_cache_v3'))).not.toBeNull();
+  } finally {
+    writeFileSync('public/sw.js', built);
+  }
 });

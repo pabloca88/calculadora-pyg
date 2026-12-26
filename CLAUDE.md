@@ -101,9 +101,8 @@ cached in memory (30 min). The resolution and the scraping cache live in
   HH:MM" (Paraguay time). A typed venta says "tasa manual". The service worker
   must not cache dolarapi.com: it would pass an old rate off as fresh.
 - **Opens without internet:** the service worker precaches "/" with its scripts
-  (registered by `src/app/RegisterServiceWorker.tsx`, production only). To undo
-  it, deploy a `sw.js` that unregisters itself: redeploying a build from before
-  26/12/2026 would leave phones stuck on the last saved version.
+  (registered by `src/app/RegisterServiceWorker.tsx`, production only). Undoing
+  it needs the steps in "Removing the service worker" below.
 - Sanity everywhere (parsers and push): compra and venta in **4,000–10,000** and
   venta > compra; otherwise discarded (null / 400).
 - Neutral UI: the main card never names Chaco/Maxi and never says "compra":
@@ -138,6 +137,24 @@ scripts; `frame-src` allows www and bare domains of both houses for the
 - Deploys: `vercel deploy --prod` with the **global** `vercel` CLI (logged in
   as the project owner; no Git integration). `npx vercel` resolves to a newer
   CLI that is logged out, so don't use it.
+
+## Removing the service worker (rollback)
+Redeploying a version from before 26/12/2026, or Vercel's Instant Rollback to
+one, leaves phones stuck on the last saved app. Instead:
+1. Check out the code to publish, on its own branch (an older commit, or the
+   current code to remove only the service worker).
+2. From the repo root, put the removal file in place and stop the build from
+   overwriting it (works on any version, even one without `scripts/rollback/`):
+   ```bash
+   git show "$(git log --all --diff-filter=A --format=%H -1 -- scripts/rollback/sw.js):scripts/rollback/sw.js" > public/sw.js
+   sed -i '' "s/disable: process.env.NODE_ENV === 'development'/disable: true/" next.config.js
+   ```
+3. `npm run build`, then `git diff --stat`: it must list only `next.config.js`
+   and `public/sw.js`, and `head -1 public/sw.js` must say "Removes the service
+   worker". Commit both and deploy.
+4. Each phone gets the published version on its **second** open with internet.
+   Keep both changes in later deploys: a phone that hasn't opened since still
+   needs them. Saved rates and the calibration are kept.
 
 ## Secrets
 - `PUSH_TOKEN`: in Vercel (production) and in `.env.local` (gitignored). The
