@@ -103,11 +103,13 @@ cached in memory (30 min). The resolution and the scraping cache live in
 - **The top is only the answer (decided 26/12/2026):** U$D at the house's compra,
   that amount in AR$ at the oficial, and AR$ "Con tarjeta". They are the same
   figures as the Efectivo USD and bank card cards below, never a third one.
-- **How it looks (decided 26/12/2026):** U$D large and alone on its row, the two
-  AR$ rows identical, numbers right-aligned with tabular figures, labels on the
-  left, two font weights. The rate's state ("en vivo", offline, shop's rate) is a
-  small line at the bottom; an old AR$ rate gets its own dated line there
-  (`e2e/answer.spec.ts`).
+- **How it looks (decided 26/12/2026):** U$D large on the left with the
+  rate's state ("en vivo", offline, shop's rate) small on the right of the same
+  row; a thin divider; two identical AR$ rows, label left and amount right, with
+  tabular figures. Two font weights; the currency has its number's color and is
+  slightly smaller. An old AR$ rate gets a dated line at the bottom. A
+  right-aligned U$D with "en vivo" at the bottom was tried and rejected: it left
+  a gap on the left (`e2e/answer.spec.ts`).
 - **One dollar value on the page:** only Efectivo USD shows U$D. Wallbit and the
   shop's rate pay with another amount of dollars, so their cards show AR$ at the
   oficial.

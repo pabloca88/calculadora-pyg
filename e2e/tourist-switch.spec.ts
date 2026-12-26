@@ -40,7 +40,7 @@ test('one tap discounts every method, the shop rate included, and back', async (
   for (const box of await page.getByRole('checkbox').all()) await expect(box).toBeChecked();
   await expect(boxes(page)).toHaveText(['84,75', '140.254,24', '174.069,58']);
   await expect(page.locator('.result-box-label')).toHaveText(['Dólar oficial · sin IVA', 'Con tarjeta · sin IVA']);
-  await expect(page.locator('.answer-status')).toHaveText('🟢 en vivo · U$D sin IVA');
+  await expect(page.locator('.answer-status')).toHaveText('🟢 en vivo · sin IVA');
   await expect(winners(page)).toHaveText(['Efectivo USD', SHOP]);
 
   await tourist(page).click();

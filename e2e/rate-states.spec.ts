@@ -57,7 +57,7 @@ test.describe('rate status', () => {
     await expect(box(page, 0).locator('.result-box-value')).toHaveText('93,22');
     await expect(page.locator('.answer-status').first()).toHaveText('🟡 sin conexión · tasa del 17/12 12:05');
     await expect(page.locator('.ars-status')).toHaveText('🟡 sin conexión · tasa del 17/12 12:10');
-    await expect(page.locator('.answer-status').last()).toHaveText('🟡 AR$ · tasa del 17/12 12:10');
+    await expect(page.locator('.answer-ars-date')).toHaveText('🟡 AR$ · tasa del 17/12 12:10');
     await expect(page.locator('body')).not.toContainText('en vivo');
   });
 

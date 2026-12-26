@@ -58,10 +58,9 @@ test('nothing but the answer above the payment cards', { tag: '@sanity' }, async
   });
   expect(above).toEqual([
     'Monto en Guaraníes', '₲',
-    'U$D', '93,22',
+    'U$D', '93,22', '🟢 en vivo',
     'Dólar oficial', 'AR$', '154.279,66',
     'Con tarjeta', 'AR$', '191.476,54',
-    '🟢 en vivo',
     '¿Cómo vas a pagar?',
   ]);
 });

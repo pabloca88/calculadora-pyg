@@ -23,7 +23,7 @@ for (const width of [322, 390, 480]) {
 }
 
 for (const width of [382, 390, 669]) { // 382 and 669 px: the iPhone Duo's page, closed and open
-  test(`${width}px: the dollars stand out, and the three numbers line up on the right`, async ({ page }) => {
+  test(`${width}px: the dollars stand out on the left, and the two AR$ amounts line up on the right`, async ({ page }) => {
     await page.setViewportSize({ width, height: 678 });
     await page.goto('/');
     await waitForRates(page);
@@ -31,35 +31,40 @@ for (const width of [382, 390, 669]) { // 382 and 669 px: the iPhone Duo's page,
     for (const amount of ['550000', '1111111']) {
       await enterAmount(page, amount);
       const card = await page.locator('.answer').evaluate((answer) => {
-        const style = (el: Element) => { const { fontSize, fontWeight, fontFamily } = getComputedStyle(el); return { fontSize, fontWeight, fontFamily }; };
-        const texts = [...answer.querySelectorAll('.result-box-symbol, .result-box-value, .result-box-label, .answer-status')];
+        const style = (el: Element) => { const { fontSize, fontWeight, fontFamily, color } = getComputedStyle(el); return { fontSize, fontWeight, fontFamily, color }; };
+        const texts = [...answer.querySelectorAll('.result-box-symbol, .result-box-value, .result-box-label, .answer-status, .answer-ars-date')];
         // The width of one digit, for each digit of the two AR$ amounts.
         const digits = [...answer.querySelectorAll('.result-box:not(.result-box--main) .result-box-value')].flatMap((el) =>
           [...el.textContent!].flatMap((char, i) => {
             const range = document.createRange();
             range.setStart(el.firstChild!, i);
             range.setEnd(el.firstChild!, i + 1);
-            return /\d/.test(char) ? [Math.round(range.getBoundingClientRect().width * 10)] : [];
+            return /\d/.test(char) ? [range.getBoundingClientRect().width] : [];
           }));
         return {
           rights: [...answer.querySelectorAll('.result-box-value')].map((el) => Math.round(el.getBoundingClientRect().right)),
+          symbols: [...answer.querySelectorAll('.result-box-symbol')].map(style),
           values: [...answer.querySelectorAll('.result-box-value')].map(style),
           labels: [...answer.querySelectorAll('.result-box-label')].map(style),
           families: new Set(texts.map((el) => style(el).fontFamily)).size,
           weights: new Set(texts.map((el) => style(el).fontWeight)).size,
-          digitWidths: new Set(digits).size,
-          heroTexts: answer.querySelector('.result-box--main')!.textContent!.split(' ').length,
+          digitSpread: Math.max(...digits) - Math.min(...digits),
         };
       });
       const [hero, oficial, tarjeta] = card.values;
-      expect(new Set(card.rights).size, 'numbers not aligned').toBe(1);
-      expect(card.digitWidths, 'digits of different widths').toBe(1);
+      expect(card.rights[1], 'AR$ amounts not aligned').toBe(card.rights[2]);
+      expect(card.digitSpread, 'digits of different widths').toBeLessThan(0.5);
       expect(parseFloat(hero.fontSize)).toBeGreaterThanOrEqual(1.5 * parseFloat(oficial.fontSize));
       expect(tarjeta).toEqual(oficial);
+      card.symbols.forEach((symbol, i) => {
+        expect(symbol.color).toBe(card.values[i].color);
+        const ratio = parseFloat(symbol.fontSize) / parseFloat(card.values[i].fontSize);
+        expect(ratio, 'currency slightly smaller than its number').toBeGreaterThanOrEqual(0.7);
+        expect(ratio).toBeLessThan(1);
+      });
       expect(card.labels[0]).toEqual(card.labels[1]);
       expect(card.families).toBe(1);
       expect(card.weights).toBeLessThanOrEqual(2);
-      expect(card.heroTexts, 'the dollars are not alone on their row').toBe(2);
     }
     for (const row of (await page.locator('.answer .result-box').all()).slice(1)) {
       const amount = (await row.locator('.result-box-amount').boundingBox())!;
@@ -68,8 +73,15 @@ for (const width of [382, 390, 669]) { // 382 and 669 px: the iPhone Duo's page,
       // Room to spare: Safari draws the text a little wider than Chromium.
       expect(amount.x - (label.x + label.width)).toBeGreaterThanOrEqual(14);
     }
-    const lastRow = (await page.locator('.answer .result-box').last().boundingBox())!;
-    expect((await page.locator('.answer-status').boundingBox())!.y).toBeGreaterThanOrEqual(lastRow.y + lastRow.height);
+    // No gap on the left of the dollars, and "en vivo" on their row, at the right edge.
+    const hero = (await page.locator('.result-box--main .result-box-amount').boundingBox())!;
+    const label = (await page.locator('.result-box-label').first().boundingBox())!;
+    const status = (await page.locator('.answer-status').boundingBox())!;
+    const amount = (await page.locator('.result-box-amount').last().boundingBox())!;
+    expect(Math.abs(hero.x - label.x)).toBeLessThanOrEqual(1);
+    expect(status.y).toBeGreaterThanOrEqual(hero.y);
+    expect(status.y + status.height).toBeLessThanOrEqual(hero.y + hero.height);
+    expect(Math.abs(status.x + status.width - amount.x - amount.width)).toBeLessThanOrEqual(1);
   });
 }
 

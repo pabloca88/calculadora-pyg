@@ -865,14 +865,25 @@ label {
   pointer-events: none;
 }
 
-/* Two weights in the whole card: 700 for the numbers, 500 for the rest. */
+/* The dollars on the left, the rate's state on the right of the same row. */
+.result-box--main {
+  align-items: center;
+  padding: 0 0 8px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+/* Two weights in the whole card: 700 for the amounts, 500 for the rest. */
 .result-box-amount {
-  margin-left: auto; /* the three amounts end at the same edge */
-  font-size: 1.125rem;
+  font-size: 1.1875rem;
   line-height: 1.3;
-  color: #6b7280;
-  font-weight: 500;
+  font-weight: 700;
+  color: #1a1a2e;
   white-space: nowrap;
+}
+
+.result-box-label + .result-box-amount {
+  margin-left: auto; /* the AR$ amounts end at the same edge */
 }
 
 .result-box--main .result-box-amount {
@@ -880,9 +891,11 @@ label {
   line-height: 1.15;
 }
 
+.result-box-symbol {
+  font-size: 0.8em;
+}
+
 .result-box-value {
-  color: #1a1a2e;
-  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -893,20 +906,30 @@ label {
 }
 
 .answer-status {
-  margin-top: 4px;
+  flex: 1 1 5.5rem; /* wraps beside the dollars; drops below only without this much room */
+  text-align: right;
+}
+
+.answer-status,
+.answer-ars-date {
   font-size: max(12px, 0.75rem);
-  line-height: 1.4;
+  line-height: 1.3;
   color: #6b7280;
   font-weight: 500;
 }
 
 /* A dated rate that isn't live. */
 .answer-status--stale {
+  flex-basis: 7.5rem;
+}
+
+.answer-status--stale,
+.answer-ars-date {
   color: #92400e;
 }
 
-.answer-status + .answer-status {
-  margin-top: 0;
+.answer-ars-date {
+  margin-top: 2px;
 }
 
 .pyg-refresh-btn {

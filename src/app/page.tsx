@@ -239,6 +239,20 @@ export default function Page() {
                 <span className="result-box-symbol">U$D</span>{' '}
                 <span className="result-box-value">{formatCurrency(answerUSD)}</span>
               </span>
+              <span className={`answer-status ${isRateOld ? 'answer-status--stale' : ''}`}>
+                {isShopRateReference ? '✏️ tasa del local'
+                  : referenceVenta && !houseCompra ? 'Falta la tasa de compra'
+                  : referenceVenta && pygIsLive ? '🟢 en vivo'
+                  : referenceVenta ? (
+                    <>
+                      {isHouseRatesLoading ? '⏳ actualizando' : '🟡 sin conexión'}
+                      {pygRateDate && <> · <span className="rate-date">tasa del {pygRateDate}</span></>}
+                    </>
+                  )
+                  : isHouseRatesLoading ? '⏳ cargando...'
+                  : '🔴 sin conexión'}
+                {answerUSD !== null && withoutIva(answerMethodId) && <> · <span className="rate-date">sin IVA</span></>}
+              </span>
             </div>
 
             <div className="result-box">
@@ -257,23 +271,8 @@ export default function Page() {
               </span>
             </div>
 
-            {/* Where the numbers come from. The U$D has no label of its own, so its "sin IVA" goes here. */}
-            <p className={`answer-status ${isRateOld ? 'answer-status--stale' : ''}`}>
-              {isShopRateReference ? '✏️ tasa del local'
-                : referenceVenta && !houseCompra ? 'Falta la tasa de compra'
-                : referenceVenta && pygIsLive ? '🟢 en vivo'
-                : referenceVenta ? (
-                  <>
-                    {isHouseRatesLoading ? '⏳ actualizando' : '🟡 sin conexión'}
-                    {pygRateDate && <> · <span className="rate-date">tasa del {pygRateDate}</span></>}
-                  </>
-                )
-                : isHouseRatesLoading ? '⏳ cargando...'
-                : '🔴 sin conexión'}
-              {answerUSD !== null && withoutIva(answerMethodId) && ' · U$D sin IVA'}
-            </p>
             {arsStaleDate && (
-              <p className="answer-status answer-status--stale">
+              <p className="answer-ars-date">
                 🟡 AR$ · <span className="rate-date">tasa del {arsStaleDate}</span>
               </p>
             )}
