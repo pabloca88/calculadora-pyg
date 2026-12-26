@@ -140,6 +140,19 @@ test('iPhone Duo, installed app: stays centered while it is opened, turned and c
   }
 });
 
+test('iPhone Duo, installed app: folding leaves no sideways scroll behind', async ({ page }) => {
+  await openOnDuo(page, DUO['open landscape']);
+  // iOS can keep the page scrolled sideways after folding. Chromium can't, so
+  // the scroll position is simulated, like the sizes above.
+  await page.evaluate(() => {
+    let left = 40;
+    Object.defineProperty(window, 'scrollX', { get: () => left });
+    window.scrollTo = ((x: number) => { left = x; }) as typeof window.scrollTo;
+  });
+  await setPosture(page, DUO.closed);
+  await expect.poll(() => page.evaluate(() => window.scrollX)).toBe(0);
+});
+
 test('in a browser tab a wider window (toolbars, side panels) moves nothing', async ({ page }) => {
   await openOnDuo(page, DUO['open landscape'], false);
   const box = (await page.locator('.calculator-body').boundingBox())!;

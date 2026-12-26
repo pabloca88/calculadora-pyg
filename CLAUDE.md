@@ -5,6 +5,23 @@
 > promos, which methods a shop takes) is the user's call, because it varies by
 > shop.
 
+## Lessons learned
+Mistakes that reached the owner's phone or came close, and the rule that keeps
+each one out. Every rule has a `@regression` test: in `e2e/lessons.spec.ts`
+unless noted. Don't loosen one to make a change pass.
+
+| Mistake | Rule |
+|---|---|
+| Two different dollar amounts for the same price (compra vs venta) | The page shows one dollar value. |
+| "Más barato" at the top with nothing to compare | The top shows only the answer; "Más barato" is a badge in "¿Cómo vas a pagar?", and only with 2+ options. |
+| Dark mode turned on by the phone | Light theme always. |
+| Resident-only options (Paraguayan bank card, local bank promos) used as if a tourist had them | Tourists only. |
+| Tourist discount assumed by default | Off every time the app opens. |
+| Wallets the user doesn't have shown and compared | Only wallets marked "las tengo". |
+| Cash valued at the venta | Cash uses the compra. |
+| Layout shifted on the iPhone Duo (closed, open, landscape, after folding) | Centered in every posture (`e2e/safe-area.spec.ts`). |
+| Old rates labelled "en vivo", and calibration typos winning | "en vivo" is earned, and a calibration outside 4,000–10,000 is never used (`e2e/rate-states.spec.ts`). |
+
 Next.js (App Router) PWA on Vercel: converts guaraníes → USD → ARS and compares
 Argentine payment methods. Production: https://calpyg.vercel.app (the old
 https://calculadora-pyg.vercel.app keeps working and is what the push script
