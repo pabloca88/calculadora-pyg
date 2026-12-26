@@ -39,7 +39,7 @@ for (const { width, height, left, right } of CASES) {
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, bottom: 0, left, right } });
     await page.route('**/api/pyg-rates', fulfillJson(RATE_OK));
     await page.goto('/');
-    await expect(page.locator('.result-box').first().locator('.result-box-label')).toHaveText('🟢 en vivo', { timeout: 30000 });
+    await expect(page.locator('.answer-status').first()).toHaveText('🟢 en vivo', { timeout: 30000 });
     await enterAmount(page, '5500000');
     await expect(page.locator('.payment-card').first().locator('.payment-card-value')).toContainText('.', { timeout: 15000 });
 

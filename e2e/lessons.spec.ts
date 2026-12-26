@@ -51,15 +51,17 @@ test('nothing but the answer above the payment cards', { tag: '@sanity' }, async
       const range = document.createRange();
       range.selectNodeContents(walker.currentNode);
       const box = range.getBoundingClientRect();
-      if (box.height > 0 && box.top < limit) texts.push(walker.currentNode.textContent!.trim());
+      const text = walker.currentNode.textContent!.trim();
+      if (text && box.height > 0 && box.top < limit) texts.push(text);
     }
     return texts;
   });
   expect(above).toEqual([
     'Monto en Guaraníes', '₲',
-    'U$D', '93,22', '🟢 en vivo',
-    '≈ AR$', '154.279,66', 'Dólar Oficial',
-    'AR$', '191.476,54', 'Con tarjeta',
+    'U$D', '93,22',
+    'Dólar oficial', 'AR$', '154.279,66',
+    'Con tarjeta', 'AR$', '191.476,54',
+    '🟢 en vivo',
     '¿Cómo vas a pagar?',
   ]);
 });

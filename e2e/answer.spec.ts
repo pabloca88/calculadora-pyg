@@ -17,27 +17,59 @@ for (const width of [322, 390, 480]) {
       }));
       expect(rows, amount).toEqual(Array(3).fill({ lines: 1, inside: true, cut: false }));
     }
-    const sizes = await page.locator('.answer span').evaluateAll((els) => els.map((el) => parseFloat(getComputedStyle(el).fontSize)));
+    const sizes = await page.locator('.answer span, .answer p').evaluateAll((els) => els.map((el) => parseFloat(getComputedStyle(el).fontSize)));
     expect(Math.min(...sizes)).toBeGreaterThanOrEqual(12);
   });
 }
 
-for (const width of [382, 390]) { // 382 px: the closed Duo's page
-  test(`${width}px: each label shares the row with its amount, and the amounts line up`, async ({ page }) => {
+for (const width of [382, 390, 669]) { // 382 and 669 px: the iPhone Duo's page, closed and open
+  test(`${width}px: the dollars stand out, and the three numbers line up on the right`, async ({ page }) => {
     await page.setViewportSize({ width, height: 678 });
     await page.goto('/');
     await waitForRates(page);
-    await enterAmount(page, '550000');
-    const starts = new Set<number>();
-    for (const row of await page.locator('.answer .result-box').all()) {
-      const amount = (await row.locator('.result-box-value').boundingBox())!;
+    // "1" is the narrowest digit: without tabular figures the columns would drift.
+    for (const amount of ['550000', '1111111']) {
+      await enterAmount(page, amount);
+      const card = await page.locator('.answer').evaluate((answer) => {
+        const style = (el: Element) => { const { fontSize, fontWeight, fontFamily } = getComputedStyle(el); return { fontSize, fontWeight, fontFamily }; };
+        const texts = [...answer.querySelectorAll('.result-box-symbol, .result-box-value, .result-box-label, .answer-status')];
+        // The width of one digit, for each digit of the two AR$ amounts.
+        const digits = [...answer.querySelectorAll('.result-box:not(.result-box--main) .result-box-value')].flatMap((el) =>
+          [...el.textContent!].flatMap((char, i) => {
+            const range = document.createRange();
+            range.setStart(el.firstChild!, i);
+            range.setEnd(el.firstChild!, i + 1);
+            return /\d/.test(char) ? [Math.round(range.getBoundingClientRect().width * 10)] : [];
+          }));
+        return {
+          rights: [...answer.querySelectorAll('.result-box-value')].map((el) => Math.round(el.getBoundingClientRect().right)),
+          values: [...answer.querySelectorAll('.result-box-value')].map(style),
+          labels: [...answer.querySelectorAll('.result-box-label')].map(style),
+          families: new Set(texts.map((el) => style(el).fontFamily)).size,
+          weights: new Set(texts.map((el) => style(el).fontWeight)).size,
+          digitWidths: new Set(digits).size,
+          heroTexts: answer.querySelector('.result-box--main')!.textContent!.split(' ').length,
+        };
+      });
+      const [hero, oficial, tarjeta] = card.values;
+      expect(new Set(card.rights).size, 'numbers not aligned').toBe(1);
+      expect(card.digitWidths, 'digits of different widths').toBe(1);
+      expect(parseFloat(hero.fontSize)).toBeGreaterThanOrEqual(1.5 * parseFloat(oficial.fontSize));
+      expect(tarjeta).toEqual(oficial);
+      expect(card.labels[0]).toEqual(card.labels[1]);
+      expect(card.families).toBe(1);
+      expect(card.weights).toBeLessThanOrEqual(2);
+      expect(card.heroTexts, 'the dollars are not alone on their row').toBe(2);
+    }
+    for (const row of (await page.locator('.answer .result-box').all()).slice(1)) {
+      const amount = (await row.locator('.result-box-amount').boundingBox())!;
       const label = (await row.locator('.result-box-label').boundingBox())!;
-      starts.add(amount.x);
       expect(label.y).toBeLessThan(amount.y + amount.height);
       // Room to spare: Safari draws the text a little wider than Chromium.
-      expect(label.x - (amount.x + amount.width)).toBeGreaterThanOrEqual(14);
+      expect(amount.x - (label.x + label.width)).toBeGreaterThanOrEqual(14);
     }
-    expect([...starts], 'the amounts start at different places').toHaveLength(1);
+    const lastRow = (await page.locator('.answer .result-box').last().boundingBox())!;
+    expect((await page.locator('.answer-status').boundingBox())!.y).toBeGreaterThanOrEqual(lastRow.y + lastRow.height);
   });
 }
 

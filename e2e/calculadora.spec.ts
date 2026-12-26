@@ -381,7 +381,7 @@ test('T22a - Sin tasa de compra, Efectivo USD muestra "-" y no compite (nunca us
   await expect(efectivo.locator('.cheapest-badge')).toHaveCount(0);
   // Tampoco arriba: ahí falta el dólar, y lo dice.
   await expect(page.locator('.result-box-value').first()).toHaveText('-');
-  await expect(page.locator('.result-box-label').first()).toHaveText('Falta la tasa de compra');
+  await expect(page.locator('.answer-status').first()).toHaveText('Falta la tasa de compra');
 });
 
 test('T22b - Las tasas guardadas por los dos campos viejos se descartan (significaban otra cosa)', async ({ page }) => {

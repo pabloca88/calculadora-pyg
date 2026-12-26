@@ -73,7 +73,7 @@ export const winners = (page: Page) =>
  * for only one leaves the other's amounts at "-" (NaN once parsed).
  */
 export async function waitForRates(page: Page) {
-  await expect(page.locator('.result-box-label').first()).toHaveText('🟢 en vivo', { timeout: 15000 });
+  await expect(page.locator('.answer-status').first()).toHaveText('🟢 en vivo', { timeout: 15000 });
   await expect(page.locator('.ars-status')).toHaveText('en vivo', { timeout: 15000 });
 }
 
@@ -89,7 +89,7 @@ export async function expectFitsViewport(page: Page, width: number) {
   await page.goto('/');
   // Wait until the app is hydrated and the mocked rate is applied before
   // typing; on a cold WebKit start, typing earlier gets wiped by hydration.
-  await expect(page.locator('.result-box').first().locator('.result-box-label')).toHaveText('🟢 en vivo', { timeout: 30000 });
+  await expect(page.locator('.answer-status').first()).toHaveText('🟢 en vivo', { timeout: 30000 });
   await enterAmount(page, '1550000');
   await expect(page.locator('.result-box').first().locator('.result-box-value')).not.toHaveText('-', { timeout: 15000 });
 

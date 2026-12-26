@@ -857,63 +857,56 @@ label {
 }
 
 .result-box {
-  padding: 4px 0;
+  padding: 3px 0;
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap; /* a label that doesn't fit drops below; the amount is never cut */
-  gap: 2px 8px;
+  align-items: baseline;
+  flex-wrap: wrap; /* an amount that doesn't fit drops below its label; it is never cut */
+  gap: 0 12px;
   pointer-events: none;
 }
 
-.result-box-left {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
+/* Two weights in the whole card: 700 for the numbers, 500 for the rest. */
+.result-box-amount {
+  margin-left: auto; /* the three amounts end at the same edge */
+  font-size: 1.125rem;
+  line-height: 1.3;
+  color: #6b7280;
+  font-weight: 500;
+  white-space: nowrap;
 }
 
-.result-box-symbol {
-  font-size: 0.875rem;
-  color: #6b7280;
-  font-weight: 600;
-  flex-shrink: 0;
-  min-width: 2.75rem; /* as wide as "≈ AR$", so the three amounts line up */
+.result-box--main .result-box-amount {
+  font-size: clamp(1.75rem, 9vw, 2.125rem);
+  line-height: 1.15;
 }
 
 .result-box-value {
-  font-size: 1.1875rem;
-  font-weight: 700;
   color: #1a1a2e;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.result-box--main .result-box-symbol {
-  font-size: 1.125rem;
-}
-
-.result-box--main .result-box-value {
-  font-size: 1.875rem;
-  line-height: 1.2;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .result-box-label {
-  font-size: max(12px, 0.75rem);
+  font-size: 0.8125rem;
   color: #6b7280;
-  font-weight: 600;
-  margin-left: auto;
-  text-align: right;
-  flex-shrink: 0;
+  font-weight: 500;
 }
 
-/* Dated label of a rate that isn't live. */
-.result-box-label--stale {
-  max-width: 7.5rem;
+.answer-status {
+  margin-top: 4px;
   font-size: max(12px, 0.75rem);
-  line-height: 1.3;
+  line-height: 1.4;
+  color: #6b7280;
+  font-weight: 500;
+}
+
+/* A dated rate that isn't live. */
+.answer-status--stale {
   color: #92400e;
+}
+
+.answer-status + .answer-status {
+  margin-top: 0;
 }
 
 .pyg-refresh-btn {

@@ -15,7 +15,7 @@ const openOnline = async (context: BrowserContext, page: Page) => {
   }));
   await context.route('https://dolarapi.com/**', fulfillJson([{ casa: 'oficial', venta: 1655 }, { casa: 'tarjeta', venta: 2151.5 }]));
   await page.goto('/');
-  await expect(box(page, 0).locator('.result-box-label')).toHaveText('🟢 en vivo');
+  await expect(page.locator('.answer-status').first()).toHaveText('🟢 en vivo');
   await expect(page.locator('.ars-status')).toHaveText('en vivo');
   await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
 };
@@ -32,7 +32,7 @@ test('opens offline with the saved rates, dated, and the same numbers', { tag: '
   const reopened = await context.newPage();
   await reopened.goto('/');
   await enterAmount(reopened, '550000');
-  await expect(box(reopened, 0).locator('.result-box-label')).toContainText('🟡 sin conexión · tasa del 26/12 12:05');
+  await expect(reopened.locator('.answer-status').first()).toContainText('🟡 sin conexión · tasa del 26/12 12:05');
   await expect(reopened.locator('.ars-status')).toContainText('🟡 sin conexión · tasa del');
   await expect(reopened.locator('body')).not.toContainText('en vivo');
   await expect(reopened.locator('.result-box-value')).toHaveText(['93,22', '154.279,66', '191.476,54']);
@@ -64,7 +64,7 @@ test('opens offline with nothing saved: rate missing, and recovers when back onl
 test('the service worker never stores a rate', async ({ context, page }) => {
   await openOnline(context, page);
   await page.reload();
-  await expect(box(page, 0).locator('.result-box-label')).toHaveText('🟢 en vivo');
+  await expect(page.locator('.answer-status').first()).toHaveText('🟢 en vivo');
   const stored = await page.evaluate(async () => {
     const urls: string[] = [];
     for (const name of await caches.keys()) {

@@ -39,7 +39,8 @@ test('one tap discounts every method, the shop rate included, and back', async (
   await expect(page.locator('.payment-card-label')).toHaveText(Array(5).fill(/ · sin IVA$/));
   for (const box of await page.getByRole('checkbox').all()) await expect(box).toBeChecked();
   await expect(boxes(page)).toHaveText(['84,75', '140.254,24', '174.069,58']);
-  await expect(page.locator('.result-box-label')).toHaveText(['🟢 en vivo · sin IVA', 'Dólar Oficial · sin IVA', 'Con tarjeta · sin IVA']);
+  await expect(page.locator('.result-box-label')).toHaveText(['Dólar oficial · sin IVA', 'Con tarjeta · sin IVA']);
+  await expect(page.locator('.answer-status')).toHaveText('🟢 en vivo · U$D sin IVA');
   await expect(winners(page)).toHaveText(['Efectivo USD', SHOP]);
 
   await tourist(page).click();
@@ -65,7 +66,8 @@ test('a shop that refuses it with one method can change the winner', async ({ pa
   await expect(values(page).last()).toHaveText('AR$154.279,66');
   // The top follows its two cards, and stops saying "sin IVA" with them.
   await expect(boxes(page)).toHaveText(['100,73', '166.712,45', '206.154,18']);
-  await expect(page.locator('.result-box-label')).toHaveText(['🟢 en vivo', 'Dólar Oficial', 'Con tarjeta']);
+  await expect(page.locator('.result-box-label')).toHaveText(['Dólar oficial', 'Con tarjeta']);
+  await expect(page.locator('.answer-status')).toHaveText('🟢 en vivo');
 });
 
 test('the choice per method is remembered, the switch is not', async ({ page }) => {

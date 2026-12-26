@@ -193,6 +193,7 @@ export default function Page() {
     return houseRatesTried ? 'Revisá la tasa del local' : 'Cargando la tasa de cambio…';
   };
 
+  const isRateOld = !isShopRateReference && !!referenceVenta && !!houseCompra && !pygIsLive;
   const withoutIva = (methodId: string) => (hasAmount && isDiscounted(methodId) ? ' · sin IVA' : '');
 
   const renderEfectivoUsdRates = () => (
@@ -234,47 +235,48 @@ export default function Page() {
         <div className="pyg-auto-section">
           <div className="answer">
             <div className="result-box result-box--main">
-              <div className="result-box-left">
-                <span className="result-box-symbol">U$D</span>
+              <span className="result-box-amount">
+                <span className="result-box-symbol">U$D</span>{' '}
                 <span className="result-box-value">{formatCurrency(answerUSD)}</span>
-              </div>
-              {isShopRateReference ? (
-                <span className="result-box-label">✏️ tasa del local{withoutIva(answerMethodId)}</span>
-              ) : referenceVenta && !houseCompra ? (
-                <span className="result-box-label">Falta la tasa de compra</span>
-              ) : referenceVenta && pygIsLive ? (
-                <span className="result-box-label">🟢 en vivo{withoutIva(answerMethodId)}</span>
-              ) : referenceVenta ? (
-                <span className="result-box-label result-box-label--stale">
-                  {isHouseRatesLoading ? '⏳ actualizando' : '🟡 sin conexión'}
-                  {pygRateDate && <> · <span className="rate-date">tasa del {pygRateDate}</span></>}{withoutIva(answerMethodId)}
-                </span>
-              ) : isHouseRatesLoading ? (
-                <span className="result-box-label">⏳ cargando...</span>
-              ) : (
-                <span className="result-box-label">🔴 sin conexión</span>
-              )}
+              </span>
             </div>
 
             <div className="result-box">
-              <div className="result-box-left">
-                <span className="result-box-symbol">≈ AR$</span>
+              <span className="result-box-label">Dólar oficial{withoutIva(answerMethodId)}</span>
+              <span className="result-box-amount">
+                <span className="result-box-symbol">AR$</span>{' '}
                 <span className="result-box-value">{formatCurrency(answerOficialARS)}</span>
-              </div>
-              <span className={`result-box-label ${arsStaleDate ? 'result-box-label--stale' : ''}`}>
-                Dólar Oficial{withoutIva(answerMethodId)}{arsStaleDate && <> <span className="rate-date">🟡 del {arsStaleDate}</span></>}
               </span>
             </div>
 
             <div className="result-box">
-              <div className="result-box-left">
-                <span className="result-box-symbol">AR$</span>
+              <span className="result-box-label">Con tarjeta{withoutIva('tarjeta-banco')}</span>
+              <span className="result-box-amount">
+                <span className="result-box-symbol">AR$</span>{' '}
                 <span className="result-box-value">{formatCurrency(answerTarjetaARS)}</span>
-              </div>
-              <span className={`result-box-label ${arsStaleDate ? 'result-box-label--stale' : ''}`}>
-                Con tarjeta{withoutIva('tarjeta-banco')}{arsStaleDate && <> <span className="rate-date">🟡 del {arsStaleDate}</span></>}
               </span>
             </div>
+
+            {/* Where the numbers come from. The U$D has no label of its own, so its "sin IVA" goes here. */}
+            <p className={`answer-status ${isRateOld ? 'answer-status--stale' : ''}`}>
+              {isShopRateReference ? '✏️ tasa del local'
+                : referenceVenta && !houseCompra ? 'Falta la tasa de compra'
+                : referenceVenta && pygIsLive ? '🟢 en vivo'
+                : referenceVenta ? (
+                  <>
+                    {isHouseRatesLoading ? '⏳ actualizando' : '🟡 sin conexión'}
+                    {pygRateDate && <> · <span className="rate-date">tasa del {pygRateDate}</span></>}
+                  </>
+                )
+                : isHouseRatesLoading ? '⏳ cargando...'
+                : '🔴 sin conexión'}
+              {answerUSD !== null && withoutIva(answerMethodId) && ' · U$D sin IVA'}
+            </p>
+            {arsStaleDate && (
+              <p className="answer-status answer-status--stale">
+                🟡 AR$ · <span className="rate-date">tasa del {arsStaleDate}</span>
+              </p>
+            )}
           </div>
 
           {isPygRateMissing && (

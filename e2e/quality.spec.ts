@@ -19,7 +19,7 @@ test.describe('error states', () => {
     await enterAmount(page, '550000');
 
     await expect(page.locator('.result-box').first().locator('.result-box-value')).toHaveText('-', { timeout: 15000 });
-    await expect(page.locator('.result-box').first().locator('.result-box-label')).toContainText('sin conexión');
+    await expect(page.locator('.answer-status').first()).toContainText('sin conexión');
     await expect(page.locator('.rate-missing-hint')).toContainText('No se pudo obtener la tasa de cambio');
     await expectNoBrokenNumbers(page);
   });
@@ -30,7 +30,7 @@ test.describe('error states', () => {
     await enterAmount(page, '550000');
 
     await expect(page.locator('.result-box').first().locator('.result-box-value')).toHaveText('-', { timeout: 15000 });
-    await expect(page.locator('.result-box').first().locator('.result-box-label')).toContainText('sin conexión');
+    await expect(page.locator('.answer-status').first()).toContainText('sin conexión');
     await expect(page.locator('.rate-missing-hint')).toBeVisible();
     await expectNoBrokenNumbers(page);
   });
@@ -83,7 +83,7 @@ test('no-rate hint never flashes while a valid rate is loading (CLS regression)'
   });
   await page.route('**/api/pyg-rates', fulfillJson(RATE_OK));
   await page.goto('/');
-  await expect(page.locator('.result-box').first().locator('.result-box-label')).toHaveText('🟢 en vivo', { timeout: 15000 });
+  await expect(page.locator('.answer-status').first()).toHaveText('🟢 en vivo', { timeout: 15000 });
   expect(await page.evaluate(() => (window as unknown as { __hintSeen: boolean }).__hintSeen)).toBe(false);
 });
 

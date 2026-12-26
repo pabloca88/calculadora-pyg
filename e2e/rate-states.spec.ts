@@ -42,7 +42,7 @@ test.describe('rate status', () => {
   test('fresh rates say "en vivo" and nothing says LIVE', { tag: '@sanity' }, async ({ page }) => {
     await mockOnline(page);
     await page.goto('/');
-    await expect(box(page, 0).locator('.result-box-label')).toHaveText('🟢 en vivo');
+    await expect(page.locator('.answer-status').first()).toHaveText('🟢 en vivo');
     await expect(page.locator('.ars-status')).toHaveText('en vivo');
     await expect(page.locator('body')).not.toContainText('LIVE');
   });
@@ -55,9 +55,9 @@ test.describe('rate status', () => {
     await enterAmount(page, '550000');
 
     await expect(box(page, 0).locator('.result-box-value')).toHaveText('93,22');
-    await expect(box(page, 0).locator('.result-box-label')).toHaveText('🟡 sin conexión · tasa del 17/12 12:05');
+    await expect(page.locator('.answer-status').first()).toHaveText('🟡 sin conexión · tasa del 17/12 12:05');
     await expect(page.locator('.ars-status')).toHaveText('🟡 sin conexión · tasa del 17/12 12:10');
-    for (const i of [1, 2]) await expect(box(page, i).locator('.result-box-label')).toContainText('🟡 del 17/12 12:10');
+    await expect(page.locator('.answer-status').last()).toHaveText('🟡 AR$ · tasa del 17/12 12:10');
     await expect(page.locator('body')).not.toContainText('en vivo');
   });
 
@@ -77,7 +77,7 @@ test.describe('rate status', () => {
     await mockOnline(page);
     await page.clock.install({ time: new Date('2026-12-26T15:10:00Z') });
     await page.goto('/');
-    const label = box(page, 0).locator('.result-box-label');
+    const label = page.locator('.answer-status').first();
     await expect(label).toHaveText('🟢 en vivo');
 
     await page.unrouteAll();
@@ -96,11 +96,11 @@ test.describe('rate status', () => {
     await page.route('**/api/pyg-rates', (route) => route.abort('internetdisconnected'));
     await page.goto('/');
     await enterAmount(page, '550000');
-    await expect(box(page, 0).locator('.result-box-label')).toHaveText('🔴 sin conexión');
+    await expect(page.locator('.answer-status').first()).toHaveText('🔴 sin conexión');
     await openMoreOptions(page);
     await page.getByLabel('Tasa del local (opcional)').fill('5950');
     await expect(box(page, 0).locator('.result-box-value')).toHaveText('92,44');
-    await expect(box(page, 0).locator('.result-box-label')).toHaveText('✏️ tasa del local');
+    await expect(page.locator('.answer-status').first()).toHaveText('✏️ tasa del local');
     await expect(page.locator('.payment-card').last().locator('.payment-card-label')).toHaveText('Tasa del local ₲5.950 · a dólar oficial');
     await expect(winners(page)).toHaveText(['Efectivo USD (tasa del local)']);
     await expect(page.locator('.payment-card-title')).toHaveText(['Tarjeta banco argentino', 'Efectivo USD (tasa del local)']);
@@ -109,7 +109,7 @@ test.describe('rate status', () => {
     await page.route('**/api/pyg-rates', fulfillJson(PYG));
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await expect(box(page, 0).locator('.result-box-value')).toHaveText('93,22');
-    await expect(box(page, 0).locator('.result-box-label')).toHaveText('🟢 en vivo');
+    await expect(page.locator('.answer-status').first()).toHaveText('🟢 en vivo');
   });
 });
 
@@ -123,7 +123,7 @@ test.describe('DollarApp calibration guard', () => {
   test('₲100.000 / U$D 1,5 is rejected, explained and never saved', async ({ page }) => {
     await mockOnline(page);
     await page.goto('/');
-    await expect(box(page, 0).locator('.result-box-label')).toHaveText('🟢 en vivo');
+    await expect(page.locator('.answer-status').first()).toHaveText('🟢 en vivo');
     await enterAmount(page, '550000');
     await openMyWallets(page);
 
@@ -152,7 +152,7 @@ test.describe('DollarApp calibration guard', () => {
     }, CALIBRATION_KEY);
     await mockOnline(page);
     await page.goto('/');
-    await expect(box(page, 0).locator('.result-box-label')).toHaveText('🟢 en vivo');
+    await expect(page.locator('.answer-status').first()).toHaveText('🟢 en vivo');
     await enterAmount(page, '550000');
     await openMyWallets(page);
 
@@ -175,7 +175,7 @@ test.describe('DollarApp calibration guard', () => {
   test('a good calibration can be deleted; cancelling keeps it', async ({ page }) => {
     await mockOnline(page);
     await page.goto('/');
-    await expect(box(page, 0).locator('.result-box-label')).toHaveText('🟢 en vivo');
+    await expect(page.locator('.answer-status').first()).toHaveText('🟢 en vivo');
     await enterAmount(page, '550000');
     await openMyWallets(page);
     const calib = page.locator('#calib-arq');
@@ -209,7 +209,7 @@ test.describe('Wallbit calibration', () => {
     await haveWallets(page, 'arq-dolarapp', 'wallbit');
     await mockOnline(page);
     await page.goto('/');
-    await expect(box(page, 0).locator('.result-box-label')).toHaveText('🟢 en vivo');
+    await expect(page.locator('.answer-status').first()).toHaveText('🟢 en vivo');
     await enterAmount(page, '550000');
     await openMyWallets(page);
   };
