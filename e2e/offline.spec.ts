@@ -24,7 +24,7 @@ const goOffline = async (context: BrowserContext) => {
   await context.setOffline(true);
 };
 
-test('opens offline with the saved rates, dated, and the same numbers', async ({ context, page }) => {
+test('opens offline with the saved rates, dated, and the same numbers', { tag: '@sanity' }, async ({ context, page }) => {
   await openOnline(context, page);
   await goOffline(context);
   await page.close();

@@ -17,7 +17,7 @@ async function waitForEfectivoRateReady(page: Page) {
 // GRUPO 1: CARGA Y ESTADO INICIAL
 // ════════════════════════════════════════════════════════════════════════════
 
-test('T01 - La app carga con la marca CalPyg (título, logo, subtítulo, manifest)', async ({ page }) => {
+test('T01 - La app carga con la marca CalPyg (título, logo, subtítulo, manifest)', { tag: '@sanity' }, async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveTitle('CalPyg');
   await expect(page.locator('h1')).toHaveText('CalPyg');

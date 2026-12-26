@@ -39,7 +39,7 @@ const seedOldRates = (page: Page) =>
 const box = (page: Page, i: number) => page.locator('.result-box').nth(i);
 
 test.describe('rate status', () => {
-  test('fresh rates say "en vivo" and nothing says LIVE', async ({ page }) => {
+  test('fresh rates say "en vivo" and nothing says LIVE', { tag: '@sanity' }, async ({ page }) => {
     await mockOnline(page);
     await page.goto('/');
     await expect(box(page, 0).locator('.result-box-label')).toHaveText('🟢 en vivo');
@@ -47,7 +47,7 @@ test.describe('rate status', () => {
     await expect(page.locator('body')).not.toContainText('LIVE');
   });
 
-  test('offline with old saved rates: numbers stay, dated, never "en vivo"', async ({ page }) => {
+  test('offline with old saved rates: numbers stay, dated, never "en vivo"', { tag: '@sanity' }, async ({ page }) => {
     await seedOldRates(page);
     await mockOffline(page);
     await page.setViewportSize({ width: 390, height: 844 });
@@ -188,7 +188,7 @@ test.describe('no rate at all', () => {
   const retry = (page: Page) => page.getByRole('button', { name: /^Reintent/ });
   const cardsMessage = (page: Page) => page.locator('.empty-state-mini');
 
-  test('amount typed: says the rate is missing, and one big "Reintentar" brings it back', async ({ page }) => {
+  test('amount typed: says the rate is missing, and one big "Reintentar" brings it back', { tag: '@sanity' }, async ({ page }) => {
     await mockOffline(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');

@@ -18,7 +18,7 @@ const open = async (page: Page, arsOk = true) => {
 };
 const line = (page: Page) => page.locator('.cheapest-line');
 
-test('winner in dollars: method, U$D amount and its AR$ equivalent, same as its card', async ({ page }) => {
+test('winner in dollars: method, U$D amount and its AR$ equivalent, same as its card', { tag: '@sanity' }, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page);
   await expect(line(page)).toHaveCount(0); // nothing typed yet
