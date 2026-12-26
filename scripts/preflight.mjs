@@ -1,6 +1,7 @@
 // Runs before `test:predeploy` and `deploy`: the checks must use the same Node
-// as Vercel (.nvmrc), and a deploy needs the global vercel CLI. Fails at once,
-// with the command that fixes it, instead of after the tests.
+// as Vercel (.nvmrc), and a deploy needs master, with everything committed, and
+// the global vercel CLI. Fails at once, saying why, instead of after the tests.
+import { execFileSync } from 'node:child_process';
 import { accessSync, constants, readFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -16,6 +17,19 @@ if (current.split('.')[0] !== wanted) {
 }
 
 if (process.argv.includes('--deploy')) {
+  const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trimEnd();
+
+  const branch = git('branch', '--show-current');
+  if (branch !== 'master') {
+    stop(`Deploys only run from master, and this is ${branch || 'not on any branch'}.`);
+  }
+
+  // PENDIENTES.md is the owner's own to-do list, never committed.
+  const changes = git('status', '--porcelain', '--untracked-files=all', '--', '.', ':(exclude)PENDIENTES.md');
+  if (changes) {
+    stop(`Deploys need everything committed. Commit, stash or remove these first:\n${changes}`);
+  }
+
   const found = process.env.PATH.split(path.delimiter).some((dir) => {
     try {
       accessSync(path.join(dir, 'vercel'), constants.X_OK);

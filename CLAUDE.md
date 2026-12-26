@@ -147,7 +147,8 @@ scripts; `frame-src` allows www and bare domains of both houses for the
   `test:predeploy` and, only if every check passes, `vercel deploy --prod`; any
   failure stops it with nothing published. Never run `vercel deploy --prod` by
   hand. The one exception is "Removing the service worker" below.
-  - It publishes the files in this folder, committed or not, from any branch.
+  - It refuses to start unless the branch is `master` and everything is
+    committed (untracked files count; only `PENDIENTES.md` is allowed).
   - It uses the **global** `vercel` CLI, logged in as the project owner. nvm keeps
     global tools per Node version, so Node 24 needs its own copy:
     `npm install -g vercel@54.21.1`. `npx vercel` resolves to a newer CLI that is
