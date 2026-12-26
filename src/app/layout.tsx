@@ -3,6 +3,7 @@ import { Inter } from 'next/font/google';
 import './globals.css';
 import { brand } from '@/config/brand';
 import RegisterServiceWorker from './RegisterServiceWorker';
+import { sideStripScript } from './sideStrip';
 
 const inter = Inter({ subsets: ['latin'] });
 
@@ -43,8 +44,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang={brand.locale}>
+    // The script below sets two CSS variables on <html> before React starts.
+    <html lang={brand.locale} suppressHydrationWarning>
       <body className={inter.className}>
+        <script dangerouslySetInnerHTML={{ __html: sideStripScript }} />
         {children}
         <RegisterServiceWorker />
       </body>

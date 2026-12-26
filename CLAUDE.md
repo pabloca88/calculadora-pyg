@@ -109,6 +109,12 @@ cached in memory (30 min). The resolution and the scraping cache live in
   "Venta USD ₲X · act. DD/MM HH:MM" and "Venta ₲X". "act." is the house's own
   `updatedAt`, not the fetch time.
 
+### iPhone Duo
+- Opened from the Home Screen, iOS keeps an 84px strip on one side of the page and
+  reports every safe-area inset as 0, so CSS alone centers the page off-center.
+  `src/app/sideStrip.ts` measures the strip; `body` leaves the same margin on the
+  other side. `e2e/safe-area.spec.ts` covers each posture.
+
 ### Security headers (next.config.js)
 CSP (`script-src 'self' 'unsafe-inline'` because the App Router injects inline
 scripts; `frame-src` allows www and bare domains of both houses for the
