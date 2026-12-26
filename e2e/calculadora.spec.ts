@@ -246,24 +246,8 @@ test('T16 - Cambiar billetera entre ARQ y Payoneer actualiza la card', async ({ 
 });
 
 // ════════════════════════════════════════════════════════════════════════════
-// GRUPO 5: TASA PERSONALIZADA Y CALIBRACIÓN
+// GRUPO 5: DESCUENTO TURISTA (la tasa del local está en shop-rate.spec.ts)
 // ════════════════════════════════════════════════════════════════════════════
-
-test('T17 - La tasa del local muestra su resultado sin cambiar los demás', async ({ page }) => {
-  await page.goto('/');
-  await waitForRates(page);
-  await enterAmount(page, '100000');
-  const boxes = page.locator('.result-box:not(.result-box--custom) .result-box-value');
-  const before = await boxes.allTextContents();
-
-  await page.getByLabel('Tasa del local (opcional)').fill('6900');
-  // ₲100.000 ÷ 6.900 × 1.655
-  await expect(page.locator('.result-box--custom .result-box-value')).toHaveText('23.985,51');
-  await expect(boxes).toHaveText(before);
-
-  await page.getByRole('button', { name: 'Borrar' }).click();
-  await expect(page.locator('.result-box--custom')).toHaveCount(0);
-});
 
 test('T18 - El descuento turista -10% es calculado correctamente en el expand', async ({ page }) => {
   await page.goto('/');
@@ -436,13 +420,13 @@ test('T22c - Una tasa del local fuera de 4.000–10.000 avisa, no se usa y no se
 
   await rateInput.fill('59');
   await expect(alert).toContainText('entre ₲4.000 y ₲10.000');
-  await expect(page.locator('.result-box--custom')).toHaveCount(0);
+  await expect(page.locator('.payment-card')).toHaveCount(4);
   await expect(usdValue).toHaveText('96,49');
   expect(await saved()).toBeNull();
 
   await rateInput.fill('5900');
   await expect(alert).toHaveCount(0);
-  await expect(page.locator('.result-box--custom')).toHaveCount(1);
+  await expect(page.locator('.payment-card')).toHaveCount(5);
   await expect(usdValue).toHaveText('96,49');
   expect(await saved()).toContain('5.900');
 });

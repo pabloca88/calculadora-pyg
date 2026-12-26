@@ -930,10 +930,6 @@ label {
   pointer-events: none;
 }
 
-.result-box--custom {
-  border-color: #CE1126;
-}
-
 .result-box-left {
   display: flex;
   align-items: baseline;

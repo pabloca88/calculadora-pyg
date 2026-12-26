@@ -8,6 +8,7 @@ import { formatNumber, formatCurrency, parseNumber, formatARSRate, parseARSRate,
 import {
   PAYMENT_METHODS_AR,
   MERCADO_PAGO_METHOD,
+  SHOP_RATE_METHOD,
   WALLET_METHODS,
   DOLLARAPP_CALIBRATE_HINT,
   calcPaymentMethod,
@@ -98,8 +99,7 @@ export default function Page() {
   const oficialARS = hasAmount && arsRates.oficial ? usdAmount * arsRates.oficial : null;
   const tarjetaARS = hasAmount && arsRates.tarjeta ? usdAmount * arsRates.tarjeta : null;
 
-  const shopUsdAmount = hasAmount && shopRateValue ? pygAmountRaw / shopRateValue : 0;
-  const shopARS = shopUsdAmount > 0 && arsRates.oficial ? shopUsdAmount * arsRates.oficial : null;
+  const shopUsdAmount = calcReferenceUsdAmount(pygAmountRaw, shopRateValue) ?? 0;
 
   // ARQ / DollarApp: the only method with its own rate. Without a user
   // calibration the shipped reference value is shown but never competes for
@@ -138,10 +138,12 @@ export default function Page() {
 
   const getUsdAmountForMethod = (methodId: string): number => {
     if (methodId === 'arq-dolarapp') return usdAmountArq;
+    if (methodId === SHOP_RATE_METHOD.id) return shopUsdAmount;
     return usdAmount;
   };
 
-  // Métodos de pago argentinos (Fase 2) — orden fijo: Tarjeta banco, Mercado Pago, [billetera elegida], Efectivo USD
+  // Fixed order: Tarjeta banco, Mercado Pago, [chosen wallet], cash dollars at the
+  // house's rate and, once typed, at the shop's.
   const arsRatesForPayment = arsRates.oficial && arsRates.tarjeta
     ? { oficial: arsRates.oficial, tarjeta: arsRates.tarjeta }
     : null;
@@ -152,7 +154,14 @@ export default function Page() {
   const tarjetaBancoMethod = PAYMENT_METHODS_AR.find((m) => m.id === 'tarjeta-banco')!;
   const efectivoUsdMethod = PAYMENT_METHODS_AR.find((m) => m.id === 'efectivo-usd')!;
   const walletMethod = WALLET_METHODS[selectedWallet === 'payoneer' ? 'payoneer' : 'arq'];
-  const paymentCards = [tarjetaBancoMethod, MERCADO_PAGO_METHOD, walletMethod, efectivoUsdMethod];
+  const paymentCards = [
+    tarjetaBancoMethod,
+    MERCADO_PAGO_METHOD,
+    walletMethod,
+    // Without a house rate, only the shop's says what cash dollars are worth.
+    ...(isShopRateReference ? [] : [efectivoUsdMethod]),
+    ...(shopRateValue ? [SHOP_RATE_METHOD] : []),
+  ];
   const cheapestIds = hasAmount && arsRatesForPayment
     ? getCheapestMethodIds(getUsdAmountForMethod, arsRatesForPayment, comparableMethods(paymentCards, dollarApp))
     : [];
@@ -163,6 +172,10 @@ export default function Page() {
   const cheapestMain = cheapestMethods.find((m) => m.rateType !== 'market') ?? cheapestMethods[0];
   const cheapestARS = cheapestMain && arsRatesForPayment && cheapestMain.rateType !== 'market'
     ? calcPaymentMethod(cheapestMain, getUsdAmountForMethod(cheapestMain.id), arsRatesForPayment)
+    : null;
+  // AR$ value of the winning dollars, at the same rate the comparison uses.
+  const cheapestUsdInARS = cheapestMain && cheapestARS == null && arsRates.oficial
+    ? getUsdAmountForMethod(cheapestMain.id) * arsRates.oficial
     : null;
 
   // Fecha/hora de la cotización según la propia casa (no la hora del fetch);
@@ -188,26 +201,13 @@ export default function Page() {
     return houseRatesTried ? 'Revisá la tasa del local' : 'Cargando la tasa de cambio…';
   };
 
-  const renderEfectivoUsdRates = () => {
-    if (!referenceVenta) {
-      return (
-        <div className="conv-expand-row">
-          <span className="conv-expand-label">
-            ⚠️ La tasa de venta se carga automáticamente. Si falla, escribí la tasa del local.
-          </span>
-        </div>
-      );
-    }
-    return (
-      <div className="conv-expand-row">
-        <span className="conv-expand-label">
-          {isShopRateReference
-            ? `Tasa del local: ₲${referenceVenta.toLocaleString('es-PY')}`
-            : `Tasa: venta ₲${referenceVenta.toLocaleString('es-PY')}${houseUpdatedAt ? ` · act. ${houseUpdatedAt}` : ''}`}
-        </span>
-      </div>
-    );
-  };
+  const renderEfectivoUsdRates = () => (
+    <div className="conv-expand-row">
+      <span className="conv-expand-label">
+        Tasa: venta ₲{houseVenta?.toLocaleString('es-PY')}{houseUpdatedAt ? ` · act. ${houseUpdatedAt}` : ''}
+      </span>
+    </div>
+  );
 
   return (
     <div className="container">
@@ -247,8 +247,8 @@ export default function Page() {
                     : `U$D ${formatCurrency(getUsdAmountForMethod(cheapestMain.id))}`}
                 </span>
               </p>
-              {cheapestARS == null && oficialARS != null && (
-                <p className="cheapest-card-ars">≈ AR${Math.round(oficialARS).toLocaleString('es-PY')}</p>
+              {cheapestUsdInARS != null && (
+                <p className="cheapest-card-ars">≈ AR${Math.round(cheapestUsdInARS).toLocaleString('es-PY')}</p>
               )}
             </div>
           )}
@@ -341,19 +341,11 @@ export default function Page() {
               </p>
             ) : (
               <p id="shop-rate-help" className="shop-rate-help">
-                Guaraníes que te toma el local por cada dólar. Se guarda 12 horas.
+                Guaraníes que te toma el local por cada dólar: la comparamos con las demás formas de
+                pago. Se guarda 12 horas.
               </p>
             )}
           </div>
-          {shopARS != null && !isShopRateReference && (
-            <div className="result-box result-box--custom">
-              <div className="result-box-left">
-                <span className="result-box-symbol">AR$</span>
-                <span className="result-box-value">{formatCurrency(shopARS)}</span>
-              </div>
-              <span className="result-box-label">Tasa del local</span>
-            </div>
-          )}
         </div>
 
         <div className="divider" />
@@ -380,14 +372,14 @@ export default function Page() {
               const feeLabel = method.fee > 0 ? `+${method.fee}%` : '0% comisión';
               const networkFeeLabel = method.network ? `${method.network} · ${feeLabel}` : feeLabel;
               const rateLabel =
-                method.id === 'efectivo-usd'
-                  ? referenceVenta
-                    ? `${isShopRateReference ? 'Tasa del local' : 'Venta'} ₲${referenceVenta.toLocaleString('es-PY')}`
-                    : 'Falta tasa de cambio ⚠️'
-                  : method.id === 'arq-dolarapp'
-                    ? dollarAppRateLabel(dollarApp)
-                    : method.rateType === 'tarjeta' ? 'Dólar Tarjeta +30%' :
-                      method.fee > 0 ? `Tasa Mastercard +${method.fee}%` : 'Tasa interbancaria';
+                method.id === SHOP_RATE_METHOD.id
+                  ? `Tasa del local ₲${shopRate}${arsRates.oficial ? ` · ≈ AR$${formatCurrency(shopUsdAmount * arsRates.oficial)}` : ''}`
+                  : method.id === 'efectivo-usd'
+                    ? `Venta ₲${houseVenta?.toLocaleString('es-PY')}`
+                    : method.id === 'arq-dolarapp'
+                      ? dollarAppRateLabel(dollarApp)
+                      : method.rateType === 'tarjeta' ? 'Dólar Tarjeta +30%' :
+                        method.fee > 0 ? `Tasa Mastercard +${method.fee}%` : 'Tasa interbancaria';
 
               const mainValueDisplay = isMarket
                 ? `U$D ${formatCurrency(rawValue)}`

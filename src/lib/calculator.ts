@@ -116,6 +116,17 @@ export const PAYMENT_METHODS_AR: PaymentMethod[] = [
   },
 ];
 
+/** Cash dollars paid straight to the shop at its own rate ("Tasa del local"). */
+export const SHOP_RATE_METHOD: PaymentMethod = {
+  id: 'efectivo-local',
+  name: 'Efectivo USD (tasa del local)',
+  icon: '🏪',
+  network: null,
+  rateType: 'market',
+  fee: 0,
+  note: 'Pagás con dólares en el local, a la tasa que te toma el local.',
+};
+
 // Card fija (no seleccionable): Mercado Pago cobra Dólar Tarjeta igual que un banco.
 export const MERCADO_PAGO_METHOD: PaymentMethod = {
   id: 'mercado-pago',

@@ -41,8 +41,10 @@ for (const [wallet, walletCard] of Object.entries(WALLETS)) {
     await expect(page.locator('.ars-section').locator('.ars-rate-compact-value, .ars-rate-value'))
       .toHaveText(['AR$1.655,00', 'AR$2.151,50', 'AR$1.700,00', 'AR$1.720,00']);
 
-    // "Tasa del local": ₲5.900 adds a fourth box and changes no other.
+    // "Tasa del local": ₲5.900 adds a fifth card and changes no other figure.
     await page.getByLabel('Tasa del local (opcional)').fill('5900');
-    await expect(boxes).toHaveText(['89,00', '147.289,64', '191.476,54', '154.279,66']);
+    await expect(cards.locator('.payment-card-value')).toHaveText([...column(1), 'U$D 93,22']);
+    await expect(cards.locator('.payment-card-label')).toHaveText([...column(2), 'Tasa del local ₲5.900 · ≈ AR$154.279,66']);
+    await expect(boxes).toHaveText(['89,00', '147.289,64', '191.476,54']);
   });
 }

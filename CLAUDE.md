@@ -80,6 +80,8 @@ cached in memory (30 min). The resolution and the scraping cache live in
   (`src/lib/shopRate.ts`, localStorage `shop_rate_v1`, 12 h). It never replaces
   the house's venta, except when there is no house rate at all, not even a saved
   one: then it stands in as the reference and the page says "✏️ tasa del local".
+  It is compared as its own method, "Efectivo USD (tasa del local)" (₲ ÷ shop
+  rate), so it wins only when the shop takes a dollar for more ₲ than the house.
   Same 4,000–10,000 range: an out-of-range value stays in the field with a hint
   but is never saved or used. It replaced a typed "Venta USD" and "El local usa
   otra tasa"; what those two saved is deleted on load, never read.

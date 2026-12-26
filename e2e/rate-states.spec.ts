@@ -100,7 +100,9 @@ test.describe('rate status', () => {
     await page.getByLabel('Tasa del local (opcional)').fill('5900');
     await expect(box(page, 0).locator('.result-box-value')).toHaveText('93,22');
     await expect(box(page, 0).locator('.result-box-label')).toHaveText('✏️ tasa del local');
-    await expect(page.locator('.payment-card').last().locator('.payment-card-label')).toHaveText('Tasa del local ₲5.900');
+    await expect(page.locator('.payment-card').last().locator('.payment-card-label')).toHaveText('Tasa del local ₲5.900 · ≈ AR$154.279,66');
+    await expect(page.locator('.cheapest-card')).toContainText('Efectivo USD (tasa del local) · U$D 93,22');
+    await expect(page.locator('.payment-card-title')).toHaveText(['Tarjeta banco argentino', 'Mercado Pago', 'ARQ / DollarApp', 'Efectivo USD (tasa del local)']);
 
     // The house's rate takes over as soon as there is one.
     await page.route('**/api/pyg-rates', fulfillJson(PYG));
