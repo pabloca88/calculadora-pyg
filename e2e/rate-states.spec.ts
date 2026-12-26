@@ -210,7 +210,7 @@ test.describe('no rate at all', () => {
     await retry(page).click();
     await expect(box(page, 0).locator('.result-box-value')).toHaveText('89,00');
     await expect(page.locator('.payment-card')).toHaveCount(4);
-    await expect(page.locator('.cheapest-line')).toContainText('Efectivo USD');
+    await expect(page.locator('.cheapest-card')).toContainText('Efectivo USD');
     await expect(retry(page)).toHaveCount(0);
   });
 

@@ -36,7 +36,7 @@ test('opens offline with the saved rates, dated, and the same numbers', { tag: '
   await expect(reopened.locator('.ars-status')).toContainText('🟡 sin conexión · tasa del');
   await expect(reopened.locator('body')).not.toContainText('en vivo');
   await expect(reopened.locator('.result-box-value')).toHaveText(['89,00', '147.289,64', '191.476,54']);
-  await expect(reopened.locator('.cheapest-line')).toHaveText('Más barato: Efectivo USD · U$D 89,00 ≈ AR$147.289,64');
+  await expect(reopened.locator('.cheapest-card > *')).toHaveText(['⭐ Más barato', 'Efectivo USD · U$D 89,00', '≈ AR$147.290']);
   // Styles, font and logo come from the device too.
   expect(await reopened.evaluate(async () => {
     await document.fonts.ready;

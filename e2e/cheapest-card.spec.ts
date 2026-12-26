@@ -16,39 +16,54 @@ const open = async (page: Page, arsOk = true) => {
   await expect(page.locator('.result-box-label').first()).toHaveText('🟢 en vivo', { timeout: 15000 });
   await expect(page.locator('.ars-status')).toHaveText(arsOk ? 'en vivo' : 'Error', { timeout: 15000 });
 };
-const line = (page: Page) => page.locator('.cheapest-line');
+const card = (page: Page) => page.locator('.cheapest-card');
+const rows = (page: Page) => page.locator('.cheapest-card > *');
+
+/** Lines each amount in the card is drawn on (1 = never broken), and whether it stays inside. */
+const amountLines = (page: Page) => page.evaluate(() => {
+  const box = document.querySelector('.cheapest-card')!.getBoundingClientRect();
+  return [...document.querySelectorAll('.cheapest-card-label, .cheapest-card-amount, .cheapest-card-ars')].map((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const { height } = el.getBoundingClientRect();
+    return {
+      lines: Math.round(height / parseFloat(getComputedStyle(el).lineHeight)),
+      inside: range.getBoundingClientRect().right <= box.right,
+    };
+  });
+});
 
 test('winner in dollars: method, U$D amount and its AR$ equivalent, same as its card', { tag: '@sanity' }, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page);
-  await expect(line(page)).toHaveCount(0); // nothing typed yet
+  await expect(card(page)).toHaveCount(0); // nothing typed yet
   await enterAmount(page, '550000');
 
-  await expect(line(page)).toHaveText('Más barato: Efectivo USD · U$D 89,00 ≈ AR$147.289,64');
+  await expect(rows(page)).toHaveText(['⭐ Más barato', 'Efectivo USD · U$D 89,00', '≈ AR$147.290']);
   const winner = page.locator('.payment-card.cheapest');
   await expect(winner).toHaveCount(1);
   await expect(winner).toContainText('Efectivo USD');
   await expect(winner.locator('.payment-card-value')).toHaveText('U$D 89,00');
 
   const input = (await page.locator('#pyg-display').boundingBox())!;
-  const text = (await line(page).boundingBox())!;
+  const text = (await card(page).boundingBox())!;
   expect(text.y - (input.y + input.height)).toBeLessThanOrEqual(12);
 });
 
-test('winner in pesos (calibrated DollarApp): AR$ amount, no "≈"', async ({ page }) => {
+test('winner in pesos (calibrated DollarApp): AR$ amount, no "≈" row', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('pyg_calc_effective_dollarapp',
     JSON.stringify({ rate: 6250, measuredAt: '2026-12-20', ventaAtCalibration: 6180 })));
   await open(page);
   await enterAmount(page, '550000');
-  await expect(line(page)).toHaveText('Más barato: ARQ / DollarApp · AR$145.640,00');
+  await expect(rows(page)).toHaveText(['⭐ Más barato', 'ARQ / DollarApp · AR$145.640,00']);
   await expect(page.locator('.payment-card.cheapest .payment-card-value')).toHaveText('AR$145.640,00');
 });
 
-test('no winner (AR$ rates missing) → no line', async ({ page }) => {
+test('no winner (AR$ rates missing) → no card', async ({ page }) => {
   await open(page, false);
   await enterAmount(page, '550000');
   await expect(page.locator('.result-box-value').first()).toHaveText('89,00');
-  await expect(line(page)).toHaveCount(0);
+  await expect(card(page)).toHaveCount(0);
 });
 
 test('payment cards come before the USD → ARS rates; a long amount fits at 320px', async ({ page }) => {
@@ -58,6 +73,28 @@ test('payment cards come before the USD → ARS rates; a long amount fits at 320
   const cards = (await page.locator('.payment-card').last().boundingBox())!;
   const rates = (await page.locator('.ars-section').boundingBox())!;
   expect(cards.y + cards.height).toBeLessThanOrEqual(rates.y);
-  expect(await line(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
+
+test('a tie shows both methods', async ({ page }) => {
+  // A calibrated DollarApp at exactly the venta costs the same as cash dollars.
+  await page.addInitScript(() => localStorage.setItem('pyg_calc_effective_dollarapp',
+    JSON.stringify({ rate: 6180, measuredAt: '2026-12-20', ventaAtCalibration: 6180 })));
+  await open(page);
+  await enterAmount(page, '550000');
+  await expect(rows(page)).toHaveText(['⭐ Más barato', 'ARQ / DollarApp y Efectivo USD · AR$147.289,64']);
+  await expect(page.locator('.payment-card.cheapest')).toHaveCount(2);
+});
+
+for (const width of [320, 390, 480]) {
+  test(`the card never breaks an amount and its text is at least 12px (${width}px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await open(page);
+    for (const amount of ['550000', '55000000', '999999999']) {
+      await enterAmount(page, amount);
+      expect(await amountLines(page), amount).toEqual(Array(3).fill({ lines: 1, inside: true }));
+    }
+    const sizes = await rows(page).evaluateAll((els) => els.map((el) => parseFloat(getComputedStyle(el).fontSize)));
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(12);
+  });
+}

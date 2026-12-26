@@ -21,7 +21,7 @@ for (const [wallet, walletCard] of Object.entries(WALLETS)) {
 
     const boxes = page.locator('.result-box-value');
     await expect(boxes).toHaveText(['89,00', '147.289,64', '191.476,54']);
-    await expect(page.locator('.cheapest-line')).toHaveText('Más barato: Efectivo USD · U$D 89,00 ≈ AR$147.289,64');
+    await expect(page.locator('.cheapest-card > *')).toHaveText(['⭐ Más barato', 'Efectivo USD · U$D 89,00', '≈ AR$147.290']);
 
     const cards = page.locator('.payment-card');
     const table = [

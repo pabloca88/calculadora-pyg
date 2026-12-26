@@ -279,17 +279,21 @@ export default function Page() {
             />
           </div>
           {cheapestMain && (
-            <p className="cheapest-line">
-              Más barato: {cheapestMethods.map((m) => m.name).join(' y ')} ·{' '}
-              {cheapestARS != null ? (
-                <strong>AR${formatCurrency(cheapestARS)}</strong>
-              ) : (
-                <>
-                  <strong>U$D {formatCurrency(getUsdAmountForMethod(cheapestMain.id))}</strong>{' '}
-                  <span className="cheapest-line-ars">≈ AR${formatCurrency(oficialARS)}</span>
-                </>
+            <div className="cheapest-card">
+              <p className="cheapest-card-label">⭐ Más barato</p>
+              <p className="cheapest-card-main">
+                <span className="cheapest-card-method">{cheapestMethods.map((m) => m.name).join(' y ')}</span>{' '}
+                <span className="cheapest-card-amount">
+                  <span className="cheapest-card-dot">·</span>{' '}
+                  {cheapestARS != null
+                    ? `AR$${formatCurrency(cheapestARS)}`
+                    : `U$D ${formatCurrency(getUsdAmountForMethod(cheapestMain.id))}`}
+                </span>
+              </p>
+              {cheapestARS == null && oficialARS != null && (
+                <p className="cheapest-card-ars">≈ AR${Math.round(oficialARS).toLocaleString('es-PY')}</p>
               )}
-            </p>
+            </div>
           )}
         </div>
 

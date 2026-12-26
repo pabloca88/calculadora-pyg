@@ -145,21 +145,56 @@ label {
   min-height: 44px;
 }
 
-/* The answer, right under the amount: which method is cheapest and how much. */
-.cheapest-line {
-  margin-top: 8px;
-  font-size: 0.9375rem;
-  line-height: 1.4;
-  font-weight: 600;
+/* The answer, right under the amount: which method is cheapest and how much.
+   Three fixed rows. An amount never breaks: if it doesn't fit next to the
+   method it moves whole to its own line, and its "·" is clipped at the left. */
+.cheapest-card {
+  margin-top: 10px;
+  padding: 10px 14px;
+  border: 2px solid #22c98a;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #f0fdf4, #ffffff);
+}
+
+.cheapest-card-label {
+  font-size: max(12px, 0.75rem);
+  font-weight: 700;
+  line-height: 1.3;
   color: #047857;
 }
 
-.cheapest-line strong {
+.cheapest-card-main {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 2px 0 0 -0.9em;
+  clip-path: inset(0 0 0 0.9em);
+  font-size: 1.1875rem;
   font-weight: 800;
+  line-height: 1.3;
+  color: #047857;
 }
 
-.cheapest-line strong,
-.cheapest-line-ars {
+.cheapest-card-method,
+.cheapest-card-amount {
+  padding-left: 0.9em;
+}
+
+.cheapest-card-amount {
+  position: relative;
+  white-space: nowrap;
+}
+
+.cheapest-card-dot {
+  position: absolute;
+  left: 0.33em;
+}
+
+.cheapest-card-ars {
+  margin-top: 1px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: #4b5563;
   white-space: nowrap;
 }
 
