@@ -1,8 +1,8 @@
 name: Predeploy
 
-# The gate before production: see "Before a production deploy" in CLAUDE.md.
-# The job name below is the check that the master branch rule and Vercel's
-# Deployment Checks wait for. Renaming it means updating both.
+# The gate for master: see "Before a production deploy" in CLAUDE.md. It deploys
+# nothing. The job name below is the check that the master branch rule waits
+# for. Renaming it means updating the rule.
 
 on:
   pull_request:

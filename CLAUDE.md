@@ -143,28 +143,35 @@ scripts; `frame-src` allows www and bare domains of both houses for the
   (`MAX_CHACO_MAXI_GAP_PCT`, alert only; no failure if Maxi can't be read).
 - `npm run report:gaps`: Chaco-vs-Maxi gap summary from the push log (needs `PUSH_TOKEN`).
 - `node --import tsx scripts/push-chaco.ts [--force] [--dry-run]`: manual push.
-- Deploys: `npm run test:predeploy` first, then `vercel deploy --prod` with the
-  **global** `vercel` CLI (logged in as the project owner; no Git integration). `npx vercel` resolves to a newer
-  CLI that is logged out, so don't use it.
+- **Deploys: `npm run deploy` is the only way to deploy to production.** It runs
+  `test:predeploy` and, only if every check passes, `vercel deploy --prod`; any
+  failure stops it with nothing published. Never run `vercel deploy --prod` by
+  hand. The one exception is "Removing the service worker" below.
+  - It publishes the files in this folder, committed or not, from any branch.
+  - It uses the **global** `vercel` CLI, logged in as the project owner. nvm keeps
+    global tools per Node version, so Node 24 needs its own copy:
+    `npm install -g vercel@54.21.1`. `npx vercel` resolves to a newer CLI that is
+    logged out, so don't use it.
+- **Node 24** (`.nvmrc`), the version set in the Vercel project: `nvm use` before
+  the commands above. GitHub Actions reads the same file, and `test:predeploy`
+  and `deploy` refuse to run on another version. If Vercel's changes, change
+  `.nvmrc` with it.
 
 ## Before a production deploy (the gate)
-`.github/workflows/predeploy.yml` runs `npm run test:predeploy` on every pull
-request and push to master. On its own it only reports. It blocks a bad deploy
-once these are on (done by the owner, in this order):
+`npm run deploy` is the gate: it can't publish unless `test:predeploy` passes.
+
+`.github/workflows/predeploy.yml` runs the same checks on every pull request and
+push to master. On its own it only reports. To keep untested code out of master
+(done by the owner, in this order):
 1. Push the branch, open a pull request to master, and wait for the `predeploy`
    check to pass. GitHub only lists a check after its first run.
 2. GitHub → Settings → Rules → Rulesets → New branch ruleset: Active, empty
    bypass list, target the default branch. Tick "Require a pull request before
    merging" (0 approvals) and "Require status checks to pass" with `predeploy`
    and "Require branches to be up to date before merging".
-3. Vercel → calculadora-pyg → Settings → Git: connect
-   `pabloca88/calculadora-pyg`. In Environments → Production → Branch Tracking,
-   the branch must be `master`. From here, merging to master deploys.
-4. Optional second lock: Vercel → Settings → Build and Deployment → Deployment
-   Checks → Add Checks → GitHub → `predeploy`.
 
-Then stop using `vercel deploy --prod`: it publishes whatever is on the laptop
-and skips the gate. The exception is the rollback below.
+Merging doesn't deploy. Don't connect Vercel to the GitHub repo: every merge
+would then deploy by itself, a second way around `npm run deploy`.
 
 ## Removing the service worker (rollback)
 Redeploying a version from before 26/12/2026, or Vercel's Instant Rollback to
@@ -185,8 +192,8 @@ one, leaves phones stuck on the last saved app. Instead:
    needs them. Saved rates and the calibration are kept.
 
 This can't pass the gate: the offline and rollback-kit tests fail once the
-service worker is off. Deploy it with `vercel deploy --prod`. To keep it on
-master, delete `e2e/offline.spec.ts` and `src/lib/__tests__/rollbackKit.test.ts`.
+service worker is off, so `npm run deploy` refuses it. This is the only case for
+running `vercel deploy --prod` by hand. To keep it on master, delete `e2e/offline.spec.ts` and `src/lib/__tests__/rollbackKit.test.ts`.
 
 ## Secrets
 - `PUSH_TOKEN`: in Vercel (production) and in `.env.local` (gitignored). The
