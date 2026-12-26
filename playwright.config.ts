@@ -28,6 +28,7 @@ export default defineConfig({
   ],
   webServer: {
     command: 'npm run dev',
+    env: { NODE_OPTIONS: '--require ./e2e/mock-upstream.cjs' },
     url: 'http://localhost:3000',
     reuseExistingServer: true,
     timeout: 30000,

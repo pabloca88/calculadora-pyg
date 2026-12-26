@@ -1,21 +1,7 @@
-import { test, expect, type Page } from '@playwright/test';
-import { RATE_OK, fulfillJson } from './helpers';
+import { test, expect, RATE_OK, fulfillJson, enterAmount, waitForRates, amountIn } from './helpers';
+import type { Page } from '@playwright/test';
 
 // ─── HELPERS ────────────────────────────────────────────────────────────────
-async function enterAmount(page: Page, amount: string) {
-  const input = page.locator('[placeholder="0"]').first();
-  await input.fill('');
-  await input.fill(amount);
-  await page.waitForTimeout(500); // let state settle
-}
-
-// Las tasas ARS (DolarAPI) y la tasa de Cambios Chaco (scraping, única fuente
-// de PYG/USD local) se piden a APIs externas al montar la página. Varios
-// tests dependen de que esos fetches ya hayan resuelto antes de leer resultados.
-async function waitForArsLoaded(page: Page) {
-  await expect(page.locator('.ars-status')).toHaveText('en vivo', { timeout: 15000 });
-}
-
 async function waitForEfectivoRateReady(page: Page) {
   const label = page
     .locator('.payment-card')
@@ -75,14 +61,9 @@ test('T03 - Las tasas ARS cargan y muestran valores reales (no ceros)', async ({
 
 test('T04 - El indicador de estado muestra "en vivo" o "🔄 Actualizar"', async ({ page }) => {
   await page.goto('/');
-  await page.waitForTimeout(5000);
   // Acotado a .pyg-auto-section: "en vivo" también aparece en el estado de las
   // tasas ARS, que no es este indicador.
-  const statusArea = page.locator('.pyg-auto-section');
-  const hasLive = await statusArea.locator('text=en vivo').isVisible();
-  const hasCache = await statusArea.locator('text=Actualizar').isVisible();
-  const hasFallback = await statusArea.locator('text=sin conexión').isVisible();
-  expect(hasLive || hasCache || hasFallback).toBe(true);
+  await expect(page.locator('.pyg-auto-section')).toContainText(/en vivo|Actualizar|sin conexión/);
 });
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -91,78 +72,57 @@ test('T04 - El indicador de estado muestra "en vivo" o "🔄 Actualizar"', async
 
 test('T05 - Ingresando ₲100.000 muestra resultado USD > 0', async ({ page }) => {
   await page.goto('/');
+  await waitForRates(page);
   await enterAmount(page, '100000');
-  // USD result box should show a value
   const usdBox = page.locator('.result-box').first();
-  await expect(usdBox).toBeVisible();
-  const text = (await usdBox.textContent()) ?? '';
-  expect(text).toMatch(/U\$D/);
-  // Value should be between 10 and 25 (sanity check for ₲100.000)
-  const match = text.match(/[\d]+[,.][\d]+/);
-  if (match) {
-    const val = parseFloat(match[0].replace(',', '.'));
-    expect(val).toBeGreaterThan(10);
-    expect(val).toBeLessThan(30);
-  }
+  await expect(usdBox).toContainText('U$D');
+  // Value should be between 10 and 30 (sanity check for ₲100.000)
+  const usd = await amountIn(usdBox.locator('.result-box-value'));
+  expect(usd).toBeGreaterThan(10);
+  expect(usd).toBeLessThan(30);
 });
 
 test('T06 - El resultado AR$ Oficial es mayor que el USD resultado', async ({ page }) => {
   await page.goto('/');
-  await waitForArsLoaded(page);
+  await waitForRates(page);
   await enterAmount(page, '100000');
-  const boxes = page.locator('.result-box');
-  await expect(boxes).toHaveCount(3); // USD, Oficial, Tarjeta
   // Leemos solo .result-box-value: el texto completo de la card incluye el
   // label (ej. "Tarjeta +30%"), cuyos dígitos contaminarían un parseo global.
-  const oficialText = (await boxes.nth(1).locator('.result-box-value').textContent()) ?? '';
-  const usdText = (await boxes.nth(0).locator('.result-box-value').textContent()) ?? '';
-  const oficial = parseFloat(oficialText.replace(/[^\d]/g, ''));
-  const usd = parseFloat(usdText.replace(/[^\d,]/g, '').replace(',', '.'));
-  expect(oficial).toBeGreaterThan(usd);
+  const values = page.locator('.result-box-value');
+  await expect(values).toHaveCount(3); // USD, Oficial, Tarjeta
+  expect(await amountIn(values.nth(1))).toBeGreaterThan(await amountIn(values.nth(0)));
 });
 
 test('T07 - AR$ Tarjeta +30% es mayor que AR$ Oficial', async ({ page }) => {
   await page.goto('/');
-  await waitForArsLoaded(page);
+  await waitForRates(page);
   await enterAmount(page, '100000');
-  const boxes = page.locator('.result-box');
-  const oficialText = (await boxes.nth(1).locator('.result-box-value').textContent()) ?? '';
-  const tarjetaText = (await boxes.nth(2).locator('.result-box-value').textContent()) ?? '';
-  const oficial = parseFloat(oficialText.replace(/[^\d]/g, ''));
-  const tarjeta = parseFloat(tarjetaText.replace(/[^\d]/g, ''));
-  expect(tarjeta).toBeGreaterThan(oficial);
+  const values = page.locator('.result-box-value');
   // Tarjeta should be ~30% more
-  const ratio = tarjeta / oficial;
+  const ratio = (await amountIn(values.nth(2))) / (await amountIn(values.nth(1)));
   expect(ratio).toBeGreaterThan(1.25);
   expect(ratio).toBeLessThan(1.35);
 });
 
 test('T08 - El monto cero no muestra resultados de conversión', async ({ page }) => {
   await page.goto('/');
+  await waitForRates(page);
   await enterAmount(page, '0');
   // Sin monto no hay USD que calcular — el recuadro muestra "-" (sin tasa
   // de mercado de respaldo que invente un valor).
-  const usdBox = page.locator('.result-box').first();
-  const text = (await usdBox.textContent()) ?? '';
-  const isZeroOrEmpty = text.includes('0,00') || text.includes('-') || text.includes('–') || text === '';
-  expect(isZeroOrEmpty).toBe(true);
+  await expect(page.locator('.result-box-value').first()).toHaveText('-');
 });
 
 test('T09 - Cambiar el monto actualiza los resultados', async ({ page }) => {
   await page.goto('/');
+  await waitForRates(page);
+  const usd = page.locator('.result-box-value').first();
   await enterAmount(page, '100000');
-  const box1 = page.locator('.result-box').first();
-  const text1 = (await box1.textContent()) ?? '';
+  const first = await amountIn(usd);
 
   await enterAmount(page, '200000');
-  await page.waitForTimeout(300);
-  const text2 = (await box1.textContent()) ?? '';
-
-  expect(text1).not.toBe(text2);
-  // Second amount should be roughly double
-  const val1 = parseFloat(text1.match(/[\d]+[,.][\d]+/)?.[0]?.replace(',', '.') ?? '0');
-  const val2 = parseFloat(text2.match(/[\d]+[,.][\d]+/)?.[0]?.replace(',', '.') ?? '0');
-  expect(val2 / val1).toBeCloseTo(2, 0);
+  await expect(usd).not.toHaveText(first.toFixed(2).replace('.', ','));
+  expect((await amountIn(usd)) / first).toBeCloseTo(2, 0);
 });
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -208,14 +168,15 @@ test('T10b - La API /api/v1/rates (apps nativas) respeta el contrato y coincide 
 
 test('T12 - Se muestran exactamente 4 cards de métodos de pago', async ({ page }) => {
   await page.goto('/');
+  await waitForRates(page);
   await enterAmount(page, '100000');
-  await page.waitForTimeout(1000);
   const cards = page.locator('.payment-card');
   await expect(cards).toHaveCount(4);
 });
 
 test('T13 - La card Tarjeta banco argentino muestra Dólar Tarjeta +30%', async ({ page }) => {
   await page.goto('/');
+  await waitForRates(page);
   await enterAmount(page, '100000');
   const card = page.locator('.payment-card').first();
   await expect(card).toContainText(/Tarjeta banco argentino/i);
@@ -227,6 +188,7 @@ test('T14 - La card Efectivo USD muestra un label neutral ("Venta ₲X"), nunca 
   // o Maxi si Cloudflare bloqueó a Chaco) — ese detalle solo vive dentro de
   // "Ver cotizaciones de casas de cambio".
   await page.goto('/');
+  await waitForRates(page);
   await enterAmount(page, '100000');
   await waitForEfectivoRateReady(page);
   const efectivoCard = page.locator('.payment-card').filter({ hasText: 'Efectivo USD' });
@@ -258,15 +220,15 @@ test('T14 - La card Efectivo USD muestra un label neutral ("Venta ₲X"), nunca 
 
 test('T15 - Badge "⭐ Más barato" aparece en al menos una card', async ({ page }) => {
   await page.goto('/');
-  await waitForArsLoaded(page);
+  await waitForRates(page);
   await enterAmount(page, '100000');
-  await page.waitForTimeout(500);
   const badge = page.locator('.cheapest-badge').first();
   await expect(badge).toBeVisible();
 });
 
 test('T16 - Cambiar billetera entre ARQ y Payoneer actualiza la card', async ({ page }) => {
   await page.goto('/');
+  await waitForRates(page);
   await enterAmount(page, '100000');
   // Get current wallet card value (3ra card: tarjeta banco, Mercado Pago, [billetera])
   const walletCard = page.locator('.payment-card').nth(2);
@@ -275,7 +237,7 @@ test('T16 - Cambiar billetera entre ARQ y Payoneer actualiza la card', async ({ 
   // Switch to Payoneer
   const selector = page.locator('select').first();
   await selector.selectOption('payoneer');
-  await page.waitForTimeout(300);
+  await expect(walletCard).toContainText('Payoneer');
 
   const text2 = (await walletCard.textContent()) ?? '';
   // Card content should have changed
@@ -289,36 +251,33 @@ test('T16 - Cambiar billetera entre ARQ y Payoneer actualiza la card', async ({ 
 
 test('T17 - La tasa personalizada modifica el resultado cuando se ingresa', async ({ page }) => {
   await page.goto('/');
-  await waitForArsLoaded(page);
+  await waitForRates(page);
   await enterAmount(page, '100000');
 
   // Expand custom rate toggle
   const toggle = page.locator('text=El local usa otra tasa').first();
   await toggle.click();
-  await page.waitForTimeout(300);
 
   // Enter custom rate
   const customInput = page.locator('input[placeholder*="6"]').last();
   await customInput.fill('6900');
-  await page.waitForTimeout(500);
 
   // Custom rate result box should appear
   const customBox = page.locator('.result-box').filter({ hasText: 'personalizada' });
   await expect(customBox).toBeVisible();
-  const text = (await customBox.textContent()) ?? '';
   // ₲100.000 ÷ 6.900 = 14.49 USD × oficial rate
-  expect(text).toMatch(/AR\$/);
+  await expect(customBox.locator('.result-box-value')).toHaveText(/\d/);
+  await expect(customBox).toContainText('AR$');
 });
 
 test('T18 - El descuento turista -10% es calculado correctamente en el expand', async ({ page }) => {
   await page.goto('/');
-  await waitForArsLoaded(page);
+  await waitForRates(page);
   await enterAmount(page, '100000');
 
   // Expand first payment card (Tarjeta banco argentino)
   const firstCard = page.locator('.payment-card').first();
   await firstCard.locator('.payment-card-header').click();
-  await page.waitForTimeout(300);
 
   // Tourist price should appear
   const touristLine = firstCard.locator('text=-10%');

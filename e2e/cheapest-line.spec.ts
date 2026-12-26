@@ -1,5 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
-import { fulfillJson, enterAmount } from './helpers';
+import type { Page } from '@playwright/test';
+import { test, expect, fulfillJson, enterAmount } from './helpers';
 
 /** The cheapest method is stated right under the amount, before anything else. */
 

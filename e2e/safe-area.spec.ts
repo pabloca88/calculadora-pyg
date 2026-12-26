@@ -1,5 +1,4 @@
-import { test, expect } from '@playwright/test';
-import { RATE_OK, fulfillJson, enterAmount } from './helpers';
+import { test, expect, RATE_OK, fulfillJson, enterAmount } from './helpers';
 
 /**
  * Cutouts on one side only (landscape notch, foldables). At zero insets a

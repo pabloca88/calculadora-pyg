@@ -1,5 +1,5 @@
-import { test, devices } from '@playwright/test';
-import { expectFitsViewport } from './helpers';
+import { devices } from '@playwright/test';
+import { test, expectFitsViewport } from './helpers';
 
 // WebKit (iOS Safari engine) applies the iOS-only 16px form-field rule in
 // globals.css, so the layout is checked here as well as in Chromium.

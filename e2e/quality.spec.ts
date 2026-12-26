@@ -1,5 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
-import { RATE_OK, fulfillJson, enterAmount, expectFitsViewport } from './helpers';
+import type { Page } from '@playwright/test';
+import { test, expect, RATE_OK, fulfillJson, enterAmount, expectFitsViewport } from './helpers';
 
 /**
  * Quality checks for the external review: error states never render
@@ -92,6 +92,10 @@ test('security headers present and CSP allows both exchange-house iframes', asyn
   page.on('console', (msg) => {
     if (/Content Security Policy|Refused to (frame|load|connect)/i.test(msg.text())) violations.push(msg.text());
   });
+
+  // Stand-ins for the two sites: the browser still applies our CSP to them.
+  await page.route(/^https:\/\/www\.(cambioschaco|maxicambios)\.com\.py\//, (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<p>widget</p>' }));
 
   const response = await page.goto('/');
   const headers = response!.headers();

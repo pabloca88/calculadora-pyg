@@ -1,4 +1,4 @@
-import { expect, type Page, type Route } from '@playwright/test';
+import { test as base, expect, type Locator, type Page, type Route } from '@playwright/test';
 
 export const RATE_OK = {
   rate: { compra: 5600, venta: 5700, updatedAt: '13/10/2026 17:00' },
@@ -10,8 +10,61 @@ export const RATE_OK = {
 export const fulfillJson = (body: unknown, status = 200) => (route: Route) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
+/** The rates behind the reference figures in golden-numbers.spec.ts. */
+export const REFERENCE_PYG = {
+  rate: { compra: 5900, venta: 6180, updatedAt: '26/12/2026 12:05' },
+  source: 'chaco',
+  chacoVia: 'push',
+  cachedAt: '2026-12-26T15:05:00.000Z',
+};
+export const REFERENCE_ARS = [
+  { casa: 'oficial', venta: 1655 },
+  { casa: 'tarjeta', venta: 2151.5 },
+  { casa: 'bolsa', venta: 1700 },
+  { casa: 'cripto', venta: 1720 },
+];
+
+/**
+ * Use this `test` in every spec except live-rates: the page gets the reference
+ * rates and can't reach the internet, so no result depends on a live API. A
+ * route set in a test wins over these. Calls made by the server itself are
+ * mocked in mock-upstream.cjs.
+ */
+export const test = base.extend<{ offTheInternet: void }>({
+  offTheInternet: [async ({ context }, use) => {
+    await context.route((url) => /^https?:$/.test(url.protocol) && url.hostname !== 'localhost', (route) => route.abort());
+    await context.route('**/api/pyg-rates', fulfillJson(REFERENCE_PYG));
+    await context.route('https://dolarapi.com/**', fulfillJson(REFERENCE_ARS));
+    await use();
+  }, { auto: true }],
+});
+export { expect };
+
+/**
+ * Types an amount. The app shows it with thousands separators, which proves it
+ * was read: anything typed before the page is interactive is lost, so retry.
+ */
 export async function enterAmount(page: Page, amount: string) {
-  await page.locator('[placeholder="0"]').first().fill(amount);
+  const input = page.locator('[placeholder="0"]').first();
+  await expect(async () => {
+    await input.fill(amount);
+    await expect(input).toHaveValue(Number(amount).toLocaleString('es-AR'), { timeout: 1000 });
+  }).toPass({ timeout: 15000 });
+}
+
+/**
+ * Both rates have answered. They come from two separate requests, so waiting
+ * for only one leaves the other's amounts at "-" (NaN once parsed).
+ */
+export async function waitForRates(page: Page) {
+  await expect(page.locator('.result-box-label').first()).toHaveText('🟢 en vivo', { timeout: 15000 });
+  await expect(page.locator('.ars-status')).toHaveText('en vivo', { timeout: 15000 });
+}
+
+/** The amount shown, as a number ("AR$147.289,64" → 147289.64), once there is one. */
+export async function amountIn(locator: Locator): Promise<number> {
+  await expect(locator).toHaveText(/\d/, { timeout: 15000 });
+  return parseFloat(((await locator.textContent()) ?? '').replace(/[^\d,]/g, '').replace(',', '.'));
 }
 
 export async function expectFitsViewport(page: Page, width: number) {
