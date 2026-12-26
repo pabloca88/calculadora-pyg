@@ -19,8 +19,9 @@ import {
   type RateFreshness,
 } from './rates';
 import { calculateConversions, hasValidInputs } from './calculator';
-import { parseNumber } from './format';
+import { formatNumber, parseNumber } from './format';
 import { isRateInRange } from './pygScraping';
+import { parseShopRate, readShopRate, saveShopRate } from './shopRate';
 
 const DEFAULT_ARS_RATES: ARSRates = {
   oficial: null,
@@ -44,7 +45,7 @@ const FOREGROUND_REFRESH_AFTER_MS = 5 * 60 * 1000;
 export const useCalculator = () => {
   const [pygAmount, setPygAmount] = useState('');
   const [rateChaco, setRateChaco] = useState('');
-  const [rateCustom, setRateCustom] = useState('');
+  const [shopRate, setShopRateText] = useState('');
   const [selectedFee, setSelectedFee] = useState<number | 'custom'>(0);
   const [feeCustomValue, setFeeCustomValue] = useState('');
   const [selectedWallet, setSelectedWallet] = useState('arq');
@@ -76,13 +77,13 @@ export const useCalculator = () => {
   const loadSavedData = useCallback(() => {
     setDollarAppCalibration(loadDollarAppCalibration());
     setIsCalibrationIgnored(isStoredCalibrationOutOfRange());
+    setShopRateText(readShopRate() ?? '');
 
     const saved = loadCalculatorData();
     if (!saved) return;
 
     if (saved.amount) setPygAmount(saved.amount.toLocaleString('es-PY'));
     if (saved.rateChaco) setRateChaco(saved.rateChaco.toLocaleString('es-PY'));
-    if (saved.customRate) setRateCustom(saved.customRate.toLocaleString('es-PY'));
     if (saved.selectedFee !== undefined) {
       if (saved.selectedFee === 'custom') {
         setSelectedFee('custom');
@@ -150,23 +151,22 @@ export const useCalculator = () => {
     const conversions = calculateConversions(
       pygAmount,
       rateChaco,
-      rateCustom,
+      shopRate,
       '',
       arsRates,
       selectedFee
     );
     setResults(conversions);
-    setShowEmptyState(!hasValidInputs(pygAmount, rateChaco, rateCustom));
+    setShowEmptyState(!hasValidInputs(pygAmount, rateChaco, shopRate));
     saveCalculatorData({
       amount: parseNumber(pygAmount),
       rateChaco: parseNumber(rateChaco),
-      customRate: parseNumber(rateCustom),
       selectedFee,
       customFeeValue: feeCustomValue,
       selectedWallet,
       selectedExchange,
     });
-  }, [pygAmount, rateChaco, rateCustom, arsRates, selectedFee, feeCustomValue, selectedWallet, selectedExchange]);
+  }, [pygAmount, rateChaco, shopRate, arsRates, selectedFee, feeCustomValue, selectedWallet, selectedExchange]);
 
   const refreshAll = useCallback(async () => {
     lastRefreshRef.current = Date.now();
@@ -210,6 +210,18 @@ export const useCalculator = () => {
     calculate();
   }, [calculate]);
 
+  // A page left open past the 12 h must not keep comparing yesterday's shop.
+  useEffect(() => {
+    if (parseShopRate(shopRate) !== null && readShopRate(now) === null) setShopRateText('');
+  }, [now, shopRate]);
+
+  /** Out-of-range text stays in the field to be fixed, but is never saved. */
+  const setShopRate = (value: string) => {
+    const text = formatNumber(value);
+    setShopRateText(text);
+    saveShopRate(text);
+  };
+
   const toggleExpansion = (widget: string) => {
     setExpansions((prev) => ({ ...prev, [widget]: !prev[widget] }));
   };
@@ -229,8 +241,8 @@ export const useCalculator = () => {
     setPygAmount,
     rateChaco,
     setRateChaco,
-    rateCustom,
-    setRateCustom,
+    shopRate,
+    setShopRate,
     selectedFee,
     feeCustomValue,
     arsRates,

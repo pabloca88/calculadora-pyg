@@ -41,9 +41,8 @@ for (const [wallet, walletCard] of Object.entries(WALLETS)) {
     await expect(page.locator('.ars-section').locator('.ars-rate-compact-value, .ars-rate-value'))
       .toHaveText(['AR$1.655,00', 'AR$2.151,50', 'AR$1.700,00', 'AR$1.720,00']);
 
-    // "El local usa otra tasa": ₲5.900 adds a fourth box and changes no other.
-    await page.getByText('El local usa otra tasa').click();
-    await page.locator('.pyg-auto-custom-input .rate-input').fill('5900');
+    // "Tasa del local": ₲5.900 adds a fourth box and changes no other.
+    await page.getByLabel('Tasa del local (opcional)').fill('5900');
     await expect(boxes).toHaveText(['89,00', '147.289,64', '191.476,54', '154.279,66']);
   });
 }

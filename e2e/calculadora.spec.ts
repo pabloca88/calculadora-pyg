@@ -199,11 +199,11 @@ test('T14 - La card Efectivo USD muestra un label neutral ("Venta ₲X"), nunca 
   expect(labelText).not.toMatch(/compra/i);
   expect(labelText).not.toMatch(/Chaco|Maxi/i);
 
-  // El input "Venta USD" está siempre visible en el flujo principal — no
-  // vive dentro de ningún collapsible, sin importar qué casa lo alimentó.
-  const rateInputRow = page.locator('.casa-cambio-input-row');
-  await expect(rateInputRow).toBeVisible();
-  await expect(rateInputRow).toHaveCount(1);
+  // Un solo campo de tasa ("Tasa del local"), siempre visible; la venta de la
+  // casa se muestra pero no se edita.
+  await expect(page.locator('.rate-input')).toHaveCount(1);
+  await expect(page.getByLabel('Tasa del local (opcional)')).toBeVisible();
+  await expect(page.locator('.casa-cambio-input-label')).toHaveText(/^Venta USD ₲/);
 
   const usdText = (await efectivoCard.textContent()) ?? '';
   // Con ₲100.000 y la tasa VENTA real (Chaco o Maxi, ambas ~5.500-5.900),
@@ -249,25 +249,20 @@ test('T16 - Cambiar billetera entre ARQ y Payoneer actualiza la card', async ({ 
 // GRUPO 5: TASA PERSONALIZADA Y CALIBRACIÓN
 // ════════════════════════════════════════════════════════════════════════════
 
-test('T17 - La tasa personalizada modifica el resultado cuando se ingresa', async ({ page }) => {
+test('T17 - La tasa del local muestra su resultado sin cambiar los demás', async ({ page }) => {
   await page.goto('/');
   await waitForRates(page);
   await enterAmount(page, '100000');
+  const boxes = page.locator('.result-box:not(.result-box--custom) .result-box-value');
+  const before = await boxes.allTextContents();
 
-  // Expand custom rate toggle
-  const toggle = page.locator('text=El local usa otra tasa').first();
-  await toggle.click();
+  await page.getByLabel('Tasa del local (opcional)').fill('6900');
+  // ₲100.000 ÷ 6.900 × 1.655
+  await expect(page.locator('.result-box--custom .result-box-value')).toHaveText('23.985,51');
+  await expect(boxes).toHaveText(before);
 
-  // Enter custom rate
-  const customInput = page.locator('input[placeholder*="6"]').last();
-  await customInput.fill('6900');
-
-  // Custom rate result box should appear
-  const customBox = page.locator('.result-box').filter({ hasText: 'personalizada' });
-  await expect(customBox).toBeVisible();
-  // ₲100.000 ÷ 6.900 = 14.49 USD × oficial rate
-  await expect(customBox.locator('.result-box-value')).toHaveText(/\d/);
-  await expect(customBox).toContainText('AR$');
+  await page.getByRole('button', { name: 'Borrar' }).click();
+  await expect(page.locator('.result-box--custom')).toHaveCount(0);
 });
 
 test('T18 - El descuento turista -10% es calculado correctamente en el expand', async ({ page }) => {
@@ -409,67 +404,60 @@ test('T22 - REGRESIÓN: ₲550.000 con venta Chaco ₲5.700 muestra exactamente 
   await expect(efectivoLabel).toHaveText('Venta ₲5.700');
 });
 
-test('T22b - Un override manual viejo (key "chaco_rate", significado compra) se descarta', async ({ page }) => {
+test('T22b - Las tasas guardadas por los dos campos viejos se descartan (significaban otra cosa)', async ({ page }) => {
   await page.addInitScript(() => {
-    if (!sessionStorage.getItem('seeded')) {
-      localStorage.setItem('chaco_rate', JSON.stringify({ value: '5.600', savedAt: Date.now() }));
-      sessionStorage.setItem('seeded', '1');
+    if (sessionStorage.getItem('seeded')) return;
+    for (const key of ['chaco_rate', 'chaco_rate_venta_v1']) {
+      localStorage.setItem(key, JSON.stringify({ value: '5.600', savedAt: Date.now() }));
     }
+    localStorage.setItem('pyg_calc_v7', JSON.stringify({ customRate: 5600 }));
+    sessionStorage.setItem('seeded', '1');
   });
-  await page.route('**/api/pyg-rates', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        rate: { compra: 5600, venta: 5700, updatedAt: '13/10/2026 17:00' },
-        source: 'chaco',
-        cachedAt: new Date().toISOString(),
-      }),
-    })
-  );
+  await page.route('**/api/pyg-rates', fulfillJson(RATE_OK));
 
   await page.goto('/');
   await enterAmount(page, '550000');
 
   await expect(page.locator('.result-box').first().locator('.result-box-value')).toHaveText('96,49', { timeout: 15000 });
-  await expect(page.locator('.casa-cambio-input-label')).not.toContainText('manual');
-  expect(await page.evaluate(() => localStorage.getItem('chaco_rate'))).toBeNull();
+  await expect(page.getByLabel('Tasa del local (opcional)')).toHaveValue('');
+  expect(await page.evaluate(() => [localStorage.getItem('chaco_rate'), localStorage.getItem('chaco_rate_venta_v1')])).toEqual([null, null]);
 });
 
-test('T22c - Una venta manual fuera de 4.000–10.000 se rechaza: U$D "-", aviso, y no se guarda', async ({ page }) => {
+test('T22c - Una tasa del local fuera de 4.000–10.000 avisa, no se usa y no se guarda', async ({ page }) => {
   await page.route('**/api/pyg-rates', fulfillJson(RATE_OK));
   await page.goto('/');
-  await expect(page.locator('.casa-cambio-input-label')).toContainText('5.700', { timeout: 15000 });
+  await waitForRates(page);
   await enterAmount(page, '550000');
 
-  const rateInput = page.locator('.casa-cambio-input-row input');
+  const rateInput = page.getByLabel('Tasa del local (opcional)');
   const usdValue = page.locator('.result-box').first().locator('.result-box-value');
+  const alert = page.locator('.rate-missing-hint[role="alert"]');
+  const saved = () => page.evaluate(() => localStorage.getItem('shop_rate_v1'));
 
-  await rateInput.fill('57');
-  await expect(usdValue).toHaveText('-');
-  await expect(page.locator('.rate-missing-hint[role="alert"]')).toContainText('entre ₲4.000 y ₲10.000');
-  expect(await page.evaluate(() => localStorage.getItem('chaco_rate_venta_v1'))).toBeNull();
-
-  await rateInput.fill('5.700');
+  await rateInput.fill('59');
+  await expect(alert).toContainText('entre ₲4.000 y ₲10.000');
+  await expect(page.locator('.result-box--custom')).toHaveCount(0);
   await expect(usdValue).toHaveText('96,49');
-  await expect(page.locator('.rate-missing-hint[role="alert"]')).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem('chaco_rate_venta_v1'))).toContain('5.700');
+  expect(await saved()).toBeNull();
+
+  await rateInput.fill('5900');
+  await expect(alert).toHaveCount(0);
+  await expect(page.locator('.result-box--custom')).toHaveCount(1);
+  await expect(usdValue).toHaveText('96,49');
+  expect(await saved()).toContain('5.900');
 });
 
-test('T22d - Un override guardado fuera de rango (de antes del chequeo) se descarta al cargar', async ({ page }) => {
-  await page.addInitScript(() => {
-    if (!sessionStorage.getItem('seeded')) {
-      localStorage.setItem('chaco_rate_venta_v1', JSON.stringify({ value: '57', savedAt: Date.now() }));
-      sessionStorage.setItem('seeded', '1');
-    }
-  });
-  await page.route('**/api/pyg-rates', fulfillJson(RATE_OK));
+test('T22d - La tasa del local vuelve al reabrir, pero no después de 12 horas', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-26T15:10:00Z') });
   await page.goto('/');
-  await enterAmount(page, '550000');
-
-  await expect(page.locator('.result-box').first().locator('.result-box-value')).toHaveText('96,49', { timeout: 15000 });
-  await expect(page.locator('.casa-cambio-input-label')).not.toContainText('manual');
-  expect(await page.evaluate(() => localStorage.getItem('chaco_rate_venta_v1'))).toBeNull();
+  await waitForRates(page);
+  const rateInput = page.getByLabel('Tasa del local (opcional)');
+  await rateInput.fill('5900');
+  await page.reload();
+  await expect(rateInput).toHaveValue('5.900');
+  // Also on a page that was never closed.
+  await page.clock.fastForward(12 * 60 * 60 * 1000);
+  await expect(rateInput).toHaveValue('');
 });
 
 test('T22e - Calibrar DollarApp con "16.69" USD (punto decimal) da ₲5.991,61/USD, no ₲59,92', async ({ page }) => {

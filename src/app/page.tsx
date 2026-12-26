@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Image from 'next/image';
 import { brand } from '@/config/brand';
 import { useCalculator } from '@/lib/useCalculator';
@@ -17,7 +17,8 @@ import {
   estimateDollarAppRate,
   getCheapestMethodIds,
 } from '@/lib/calculator';
-import { readValidChacoOverride, saveChacoOverride, clearChacoOverride, isValidManualVenta } from '@/lib/chacoOverride';
+import { isRateInRange } from '@/lib/pygScraping';
+import { parseShopRate } from '@/lib/shopRate';
 
 const WALLETS = [
   { value: 'arq', label: 'ARQ / DollarApp' },
@@ -28,8 +29,8 @@ export default function Page() {
   const {
     pygAmount,
     setPygAmount,
-    rateCustom,
-    setRateCustom,
+    shopRate,
+    setShopRate,
     arsRates,
     arsStatus,
     isArsLoading,
@@ -65,71 +66,31 @@ export default function Page() {
     setIsRetrying(false);
   };
 
-  // Casas de cambio de referencia (Fase 3) — el usuario puede sobreescribir
-  // manualmente el valor "Venta USD" traído por scraping desde /api/pyg-rates
-  const [chacoRateInput, setChacoRateInput] = useState('');
-  const [chacoManualOverride, setChacoManualOverride] = useState(false);
   const [showCalibForm, setShowCalibForm] = useState(false);
   const [calibGs, setCalibGs] = useState('');
   const [calibUsd, setCalibUsd] = useState('');
   const [calibError, setCalibError] = useState('');
 
-  useEffect(() => {
-    // Key legacy de una versión anterior donde Maxi también era manual
-    localStorage.removeItem('maxi_rate');
-
-    const override = readValidChacoOverride();
-    if (override) {
-      setChacoRateInput(override);
-      setChacoManualOverride(true);
-    }
-  }, []);
-
-  // Autocompleta con el valor scrapeado (Chaco o, si no está disponible,
-  // Maxicambios) mientras el usuario no haya tipeado el suyo
-  useEffect(() => {
-    if (!chacoManualOverride && pygHouseRates.rate.venta) {
-      setChacoRateInput(pygHouseRates.rate.venta.toLocaleString('es-PY'));
-    }
-  }, [chacoManualOverride, pygHouseRates.rate.venta]);
-
-  // Out-of-range values (4.000–10.000) are kept in the field so the user can
-  // fix them, but never saved nor used as the reference rate.
-  const handleChacoRateChange = (value: string) => {
-    const formatted = formatNumber(value);
-    setChacoRateInput(formatted);
-    setChacoManualOverride(!!formatted);
-    if (formatted) {
-      saveChacoOverride(formatted);
-    } else {
-      clearChacoOverride();
-    }
-  };
-
-  const handleUseAutomaticChacoRate = () => {
-    clearChacoOverride();
-    setChacoManualOverride(false);
-    setChacoRateInput(pygHouseRates.rate.venta ? pygHouseRates.rate.venta.toLocaleString('es-PY') : '');
-  };
-
   const handleAmountChange = (value: string) => setPygAmount(formatNumber(value));
-  const handleRateChange = (setter: (value: string) => void, value: string) => setter(formatNumber(value));
 
   const pygAmountRaw = parseNumber(pygAmount);
   const hasTouristDiscount = pygAmountRaw > 0;
 
   // Tasa única de referencia: VENTA de la casa de cambio (Cambios Chaco, o
-  // Maxicambios si Chaco no respondió) vía /api/pyg-rates, con el override
-  // manual del usuario con prioridad si está activo. Ya no hay una tasa de
-  // mercado internacional de respaldo — sin tasa de referencia, no hay USD
-  // que mostrar (el recuadro de arriba y todo lo que deriva de él muestran
-  // "-" en vez de un número inventado).
-  // A typed venta outside 4.000–10.000 is rejected (null → "-"), never used.
-  const referenceVenta = isValidManualVenta(chacoRateInput) ? parseNumber(chacoRateInput) : null;
-  const manualVentaOutOfRange = chacoManualOverride && !!chacoRateInput && referenceVenta === null;
+  // Maxicambios si Chaco no respondió) vía /api/pyg-rates. No international
+  // market rate behind it: without a rate the page shows "-".
+  const houseVenta = isRateInRange(pygHouseRates.rate.venta) ? pygHouseRates.rate.venta : null;
+
+  // The shop's own ₲ per dollar. It never replaces the house's rate, except when
+  // there is none at all (not even a saved one): then it is the only way to get
+  // an amount, and the page says which rate it is using.
+  const shopRateValue = parseShopRate(shopRate);
+  const isShopRateOutOfRange = !!shopRate && shopRateValue === null;
+  const isShopRateReference = !houseVenta && houseRatesTried && shopRateValue !== null;
+  const referenceVenta = isShopRateReference ? shopRateValue : houseVenta;
 
   // Base para el recuadro U$D principal y todo lo que deriva de él (Dólar
-  // Oficial, Tarjeta +30%, tasa personalizada) — y también para Efectivo USD
+  // Oficial, Tarjeta +30%) — y también para Efectivo USD
   // y las tarjetas/billeteras sin tasa propia, que usan la misma referencia.
   const usdAmount = calcReferenceUsdAmount(pygAmountRaw, referenceVenta) ?? 0;
   const hasAmount = usdAmount > 0;
@@ -137,15 +98,13 @@ export default function Page() {
   const oficialARS = hasAmount && arsRates.oficial ? usdAmount * arsRates.oficial : null;
   const tarjetaARS = hasAmount && arsRates.tarjeta ? usdAmount * arsRates.tarjeta : null;
 
-  // Tasa personalizada del local (₲), alternativa opcional a la tasa automática
-  const customPygRateVal = parseNumber(rateCustom);
-  const customUsdAmount = hasAmount && customPygRateVal > 0 ? pygAmountRaw / customPygRateVal : 0;
-  const customPygARS = customUsdAmount > 0 && arsRates.oficial ? customUsdAmount * arsRates.oficial : null;
+  const shopUsdAmount = hasAmount && shopRateValue ? pygAmountRaw / shopRateValue : 0;
+  const shopARS = shopUsdAmount > 0 && arsRates.oficial ? shopUsdAmount * arsRates.oficial : null;
 
   // ARQ / DollarApp: the only method with its own rate. Without a user
   // calibration the shipped reference value is shown but never competes for
   // "cheapest"; a calibration follows the market (see estimateDollarAppRate).
-  const dollarApp = estimateDollarAppRate(dollarAppCalibration, referenceVenta);
+  const dollarApp = estimateDollarAppRate(dollarAppCalibration, houseVenta);
   const usdAmountArq =
     pygAmountRaw > 0 && dollarApp.rate > 0 ? pygAmountRaw / dollarApp.rate : 0;
 
@@ -156,7 +115,7 @@ export default function Page() {
       setCalibError('Completá los dos montos: guaraníes pagados y dólares debitados.');
       return;
     }
-    if (!calibrateDollarAppRate(pygPaid, usdDebited, referenceVenta)) {
+    if (!calibrateDollarAppRate(pygPaid, usdDebited, houseVenta)) {
       const measured = (pygPaid / usdDebited).toLocaleString('es-PY', { maximumFractionDigits: 2 });
       setCalibError(`Esa operación da ₲${measured} por dólar. Tiene que estar entre ₲4.000 y ₲10.000. Revisá los montos.`);
       return;
@@ -186,11 +145,8 @@ export default function Page() {
   const arsRatesForPayment = arsRates.oficial && arsRates.tarjeta
     ? { oficial: arsRates.oficial, tarjeta: arsRates.tarjeta }
     : null;
-  // Missing = the first try ended without a rate. Right after the rates load,
-  // chacoRateInput is filled by an effect one render later, so keying off
-  // referenceVenta alone would make the hint flash (layout shift).
-  const isPygRateMissing =
-    !referenceVenta && !pygHouseRates.rate.venta && houseRatesTried && !manualVentaOutOfRange;
+  // Missing = the first try ended without a rate (never while it is loading).
+  const isPygRateMissing = !referenceVenta && houseRatesTried && !isShopRateOutOfRange;
   const isArsRateMissing = !!referenceVenta && !arsRatesForPayment && arsRatesTried;
 
   const tarjetaBancoMethod = PAYMENT_METHODS_AR.find((m) => m.id === 'tarjeta-banco')!;
@@ -228,8 +184,8 @@ export default function Page() {
 
   const noAmountMessage = () => {
     if (!pygAmountRaw) return 'Ingresá un monto en guaraníes para calcular';
-    if (manualVentaOutOfRange) return 'Revisá la venta USD que escribiste más abajo: tiene que estar entre ₲4.000 y ₲10.000';
-    return isPygRateMissing ? 'Falta la tasa de cambio' : 'Cargando la tasa de cambio…';
+    if (isPygRateMissing) return 'Falta la tasa de cambio';
+    return houseRatesTried ? 'Revisá la tasa del local' : 'Cargando la tasa de cambio…';
   };
 
   const renderEfectivoUsdRates = () => {
@@ -237,7 +193,7 @@ export default function Page() {
       return (
         <div className="conv-expand-row">
           <span className="conv-expand-label">
-            ⚠️ La tasa de venta se carga automáticamente. Si falla, ingresala manualmente en la sección de abajo.
+            ⚠️ La tasa de venta se carga automáticamente. Si falla, escribí la tasa del local.
           </span>
         </div>
       );
@@ -245,8 +201,9 @@ export default function Page() {
     return (
       <div className="conv-expand-row">
         <span className="conv-expand-label">
-          Tasa: venta ₲{referenceVenta.toLocaleString('es-PY')}
-          {chacoManualOverride ? ' (manual)' : houseUpdatedAt ? ` · act. ${houseUpdatedAt}` : ''}
+          {isShopRateReference
+            ? `Tasa del local: ₲${referenceVenta.toLocaleString('es-PY')}`
+            : `Tasa: venta ₲${referenceVenta.toLocaleString('es-PY')}${houseUpdatedAt ? ` · act. ${houseUpdatedAt}` : ''}`}
         </span>
       </div>
     );
@@ -305,8 +262,8 @@ export default function Page() {
               <span className="result-box-symbol">U$D</span>
               <span className="result-box-value">{hasAmount ? formatCurrency(usdAmount) : '-'}</span>
             </div>
-            {referenceVenta && chacoManualOverride ? (
-              <span className="result-box-label">✏️ tasa manual</span>
+            {isShopRateReference ? (
+              <span className="result-box-label">✏️ tasa del local</span>
             ) : referenceVenta && pygIsLive ? (
               <span className="result-box-label">🟢 en vivo</span>
             ) : referenceVenta ? (
@@ -316,8 +273,6 @@ export default function Page() {
               </span>
             ) : isHouseRatesLoading ? (
               <span className="result-box-label">⏳ cargando...</span>
-            ) : manualVentaOutOfRange ? (
-              <span className="result-box-label">⚠️ revisá la venta</span>
             ) : (
               <span className="result-box-label">🔴 sin conexión</span>
             )}
@@ -326,8 +281,8 @@ export default function Page() {
           {isPygRateMissing && (
             <div className="rate-missing-hint">
               <p role="status">
-                No se pudo obtener la tasa de cambio. Reintentá o escribí la venta USD en
-                &quot;Venta USD&quot; más abajo.
+                No se pudo obtener la tasa de cambio. Reintentá o escribí la tasa del local
+                más abajo.
               </p>
               {retryButton}
             </div>
@@ -360,35 +315,43 @@ export default function Page() {
             </div>
           )}
 
-          <button
-            type="button"
-            className="pyg-auto-custom-toggle"
-            onClick={() => toggleExpansion('customPygRate')}
-          >
-            {expansions.customPygRate ? 'El local usa otra tasa ▲' : '⚙️ El local usa otra tasa ▼'}
-          </button>
-          {expansions.customPygRate && (
-            <div className="pyg-auto-custom-input">
-              <div className="input-wrapper">
-                <span className="currency-symbol">₲</span>
-                <input
-                  type="text"
-                  className="rate-input"
-                  placeholder="6.200"
-                  inputMode="numeric"
-                  value={rateCustom}
-                  onChange={(e) => handleRateChange(setRateCustom, e.target.value)}
-                />
-              </div>
+          <div className="shop-rate">
+            <label htmlFor="shop-rate">Tasa del local (opcional)</label>
+            <div className="input-wrapper">
+              <span className="currency-symbol">₲</span>
+              <input
+                id="shop-rate"
+                type="text"
+                className="rate-input"
+                placeholder="Ej.: 5.900"
+                inputMode="numeric"
+                value={shopRate}
+                onChange={(e) => setShopRate(e.target.value)}
+                aria-describedby="shop-rate-help"
+              />
+              {shopRate && (
+                <button type="button" className="shop-rate-clear" onClick={() => setShopRate('')}>
+                  Borrar
+                </button>
+              )}
             </div>
-          )}
-          {customPygARS != null && (
+            {isShopRateOutOfRange ? (
+              <p id="shop-rate-help" className="rate-missing-hint" role="alert">
+                La tasa del local tiene que estar entre ₲4.000 y ₲10.000 por dólar. Revisá el número.
+              </p>
+            ) : (
+              <p id="shop-rate-help" className="shop-rate-help">
+                Guaraníes que te toma el local por cada dólar. Se guarda 12 horas.
+              </p>
+            )}
+          </div>
+          {shopARS != null && !isShopRateReference && (
             <div className="result-box result-box--custom">
               <div className="result-box-left">
                 <span className="result-box-symbol">AR$</span>
-                <span className="result-box-value">{formatCurrency(customPygARS)}</span>
+                <span className="result-box-value">{formatCurrency(shopARS)}</span>
               </div>
-              <span className="result-box-label">Tasa personalizada</span>
+              <span className="result-box-label">Tasa del local</span>
             </div>
           )}
         </div>
@@ -419,7 +382,7 @@ export default function Page() {
               const rateLabel =
                 method.id === 'efectivo-usd'
                   ? referenceVenta
-                    ? `Venta ₲${referenceVenta.toLocaleString('es-PY')}${chacoManualOverride ? ' (manual)' : ''}`
+                    ? `${isShopRateReference ? 'Tasa del local' : 'Venta'} ₲${referenceVenta.toLocaleString('es-PY')}`
                     : 'Falta tasa de cambio ⚠️'
                   : method.id === 'arq-dolarapp'
                     ? dollarAppRateLabel(dollarApp)
@@ -617,41 +580,11 @@ export default function Page() {
         {/* Tasa automática — fuente (Chaco/Maxi) solo visible en "Ver cotizaciones" */}
         <div className="casa-cambio-section">
           <div className="casa-cambio-body">
-            <div className="casa-cambio-input-row">
-              <span className="casa-cambio-input-label">
-                Venta USD{referenceVenta ? ` ₲${referenceVenta.toLocaleString('es-PY')}` : ''}
-                {chacoManualOverride ? ' · manual' : houseUpdatedAt ? ` · act. ${houseUpdatedAt}` : ''}
-              </span>
-              <div className="input-wrapper">
-                <span className="currency-symbol">₲</span>
-                <input
-                  type="text"
-                  className="rate-input"
-                  placeholder={isHouseRatesLoading ? 'Cargando...' : '5.800'}
-                  inputMode="numeric"
-                  value={chacoRateInput}
-                  onChange={(e) => handleChacoRateChange(e.target.value)}
-                />
-              </div>
-            </div>
-            {manualVentaOutOfRange && (
-              <p className="rate-missing-hint" role="alert">
-                La venta tiene que estar entre ₲4.000 y ₲10.000. Revisá el número o usá el automático.
-              </p>
-            )}
-            {chacoManualOverride && (
-              <div className="casa-cambio-override-row">
-                <span className="casa-cambio-override-label">
-                  Manual{pygHouseRates.rate.venta ? ` · auto: ₲${pygHouseRates.rate.venta.toLocaleString('es-PY')}` : ''}
-                </span>
-                <button type="button" className="pyg-refresh-btn" onClick={handleUseAutomaticChacoRate}>
-                  ↺ Usar automático
-                </button>
-              </div>
-            )}
-            <div className="casa-cambio-help">
-              Se actualiza automáticamente. Si escribís tu valor, se guarda por 12hs y reemplaza el automático.
-            </div>
+            <p className="casa-cambio-input-label">
+              Venta USD{houseVenta ? ` ₲${houseVenta.toLocaleString('es-PY')}` : ' -'}
+              {houseUpdatedAt ? ` · act. ${houseUpdatedAt}` : ''}
+            </p>
+            <p className="casa-cambio-help">Se actualiza automáticamente.</p>
           </div>
 
           {/* Casas de cambio — consulta secundaria */}

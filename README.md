@@ -49,9 +49,9 @@ Production: https://calpyg.vercel.app (also https://calculadora-pyg.vercel.app) 
 |---|---|
 | Single reference rate = Chaco **venta** | One house, one number. `compra` is never used in a calculation or as a fallback; it is only used to validate venta > compra. |
 | Sanity range 4,000–10,000 Gs for compra and venta, and venta > compra | A regex that drifts onto another currency or row returns plausible-looking numbers; a discarded value (null / HTTP 400) is safer than a wrong one. |
-| No international "market rate" | Shoppers pay the exchange-house rate; a market-rate fallback produced wrong USD amounts. With no rate the UI shows "-" plus a hint to retry or type it manually. |
+| No international "market rate" | Shoppers pay the exchange-house rate; a market-rate fallback produced wrong USD amounts. With no rate the UI shows "-" plus a hint to retry or type the shop's rate. |
 | Pushed value is trusted for 3 h | Long enough to cover a missed run or two, short enough that stale data falls back to Maxi. |
-| Manual override (12 h), range-checked | The user can type the rate the shop actually offers; outside 4,000–10,000 it is rejected, so a typo never becomes the reference rate. |
+| One "Tasa del local" field (12 h), range-checked | The user can type the rate the shop actually takes; it never replaces the reference rate unless there is none, and outside 4,000–10,000 it is rejected. |
 | Branding in `src/config/brand.ts` | The manifest and metadata are generated from it, so a sibling app (CalBra) only changes that file and `public/brand/`. |
 
 ## Security

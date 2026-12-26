@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect, fulfillJson, enterAmount } from './helpers';
 
-/** What the page says about its rates: live, saved, manual or missing. */
+/** What the page says about its rates: live, saved, the shop's or missing. */
 
 const PYG = {
   rate: { compra: 5900, venta: 6180, updatedAt: '26/12/2026 12:05' },
@@ -92,13 +92,20 @@ test.describe('rate status', () => {
     await expect(page.locator('.ars-status')).toHaveText('en vivo');
   });
 
-  test('a manual rate says "tasa manual"', async ({ page }) => {
-    await mockOnline(page);
+  test('with no rate at all the shop rate is used, and says so', async ({ page }) => {
+    await page.route('**/api/pyg-rates', (route) => route.abort('internetdisconnected'));
     await page.goto('/');
-    await expect(box(page, 0).locator('.result-box-label')).toHaveText('🟢 en vivo');
-    await page.locator('.casa-cambio-input-row input').fill('6400');
-    await expect(box(page, 0).locator('.result-box-label')).toHaveText('✏️ tasa manual');
-    await page.getByRole('button', { name: /Usar automático/ }).click();
+    await enterAmount(page, '550000');
+    await expect(box(page, 0).locator('.result-box-label')).toHaveText('🔴 sin conexión');
+    await page.getByLabel('Tasa del local (opcional)').fill('5900');
+    await expect(box(page, 0).locator('.result-box-value')).toHaveText('93,22');
+    await expect(box(page, 0).locator('.result-box-label')).toHaveText('✏️ tasa del local');
+    await expect(page.locator('.payment-card').last().locator('.payment-card-label')).toHaveText('Tasa del local ₲5.900');
+
+    // The house's rate takes over as soon as there is one.
+    await page.route('**/api/pyg-rates', fulfillJson(PYG));
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect(box(page, 0).locator('.result-box-value')).toHaveText('89,00');
     await expect(box(page, 0).locator('.result-box-label')).toHaveText('🟢 en vivo');
   });
 });
@@ -243,15 +250,16 @@ test.describe('no rate at all', () => {
     await expect(retry(page)).toHaveCount(0);
   });
 
-  test('a typed venta out of range asks to check it instead of offering a retry', async ({ page }) => {
+  test('a shop rate out of range asks to check it instead of offering a retry', async ({ page }) => {
     await mockOffline(page);
     await page.goto('/');
     await enterAmount(page, '550000');
     await expect(retry(page)).toBeVisible();
-    await page.locator('.casa-cambio-input-row input').fill('618');
-    await expect(cardsMessage(page)).toContainText('Revisá la venta USD');
+    const shopRate = page.getByLabel('Tasa del local (opcional)');
+    await shopRate.fill('618');
+    await expect(cardsMessage(page)).toHaveText('Revisá la tasa del local');
     await expect(retry(page)).toHaveCount(0);
-    await page.locator('.casa-cambio-input-row input').fill('6180');
+    await shopRate.fill('6180');
     await expect(box(page, 0).locator('.result-box-value')).toHaveText('89,00');
   });
 });

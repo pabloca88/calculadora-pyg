@@ -1014,6 +1014,52 @@ label {
 }
 
 /* ── Casas de cambio de referencia (Fase 3) ── */
+.shop-rate {
+  margin: 14px 0 6px;
+}
+
+.shop-rate label {
+  font-size: 0.75rem;
+}
+
+.shop-rate .currency-symbol {
+  left: 12px;
+  font-size: 1rem;
+}
+
+.shop-rate .rate-input {
+  padding-left: 38px;
+  padding-right: 76px;
+  font-size: 1rem; /* below 16px iOS zooms the page in on focus */
+}
+
+.shop-rate-clear {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  min-width: 68px;
+  border: none;
+  background: none;
+  color: var(--primary-blue);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.shop-rate .rate-missing-hint {
+  margin: 6px 0 0;
+}
+
+.shop-rate-help {
+  margin-top: 6px;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
 .casa-cambio-section {
   font-family: inherit;
   border: 1.5px solid #e5e7eb;
@@ -1066,22 +1112,6 @@ label {
   font-weight: 600;
 }
 
-.casa-cambio-input-row {
-  font-family: inherit;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.casa-cambio-input-row .currency-symbol {
-  left: 10px;
-  font-size: 0.875rem;
-}
-
-.casa-cambio-input-row .rate-input {
-  padding-left: 34px;
-}
-
 .casa-cambio-input-label {
   font-family: inherit;
   font-size: 0.625rem;
@@ -1089,19 +1119,6 @@ label {
   color: #6b7280;
   width: 110px;
   flex-shrink: 0;
-}
-
-.casa-cambio-override-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 4px;
-}
-
-.casa-cambio-override-label {
-  font-size: 0.625rem;
-  color: #6b7280;
 }
 
 .casa-cambio-widget {

@@ -86,7 +86,7 @@ export async function expectFitsViewport(page: Page, width: number) {
   }));
   expect(overflow.scrollWidth, `horizontal scroll at ${width}px`).toBeLessThanOrEqual(overflow.clientWidth);
 
-  const selectors = ['.header', '.header-title-row', '.result-box', '.payment-card', '.casa-cambio-input-row', 'input', 'select'];
+  const selectors = ['.header', '.header-title-row', '.result-box', '.payment-card', '.shop-rate', 'input', 'select'];
   for (const selector of selectors) {
     for (const el of await page.locator(selector).all()) {
       if (!(await el.isVisible())) continue;

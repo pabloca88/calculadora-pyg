@@ -76,16 +76,18 @@ cached in memory (30 min). The resolution and the scraping cache live in
   the "cheapest" comparison use `rate.venta` (the Maxi fallback uses its venta
   too). `compra` never enters a calculation and is never a fallback; it is only
   validated (venta > compra).
-- Manual override = venta, expires after 12 h (localStorage
-  `chaco_rate_venta_v1`; the old `chaco_rate` key, which meant compra, is deleted).
-  It must pass the same 4,000–10,000 range (`src/lib/chacoOverride.ts`): an
-  out-of-range value stays in the field with a hint but is never saved or used
-  (U$D shows "-"), and a stored out-of-range value is discarded on load.
+- **"Tasa del local" (decided 26/12/2026)** is the only rate the user can type
+  (`src/lib/shopRate.ts`, localStorage `shop_rate_v1`, 12 h). It never replaces
+  the house's venta, except when there is no house rate at all, not even a saved
+  one: then it stands in as the reference and the page says "✏️ tasa del local".
+  Same 4,000–10,000 range: an out-of-range value stays in the field with a hint
+  but is never saved or used. It replaced a typed "Venta USD" and "El local usa
+  otra tasa"; what those two saved is deleted on load, never read.
 - **DollarApp estimate (decided 16/11/2026, same rule in the native app):**
   `estimateDollarAppRate` in `src/lib/calculator.ts`. The shipped reference
   (5.991,05 from 28/07/2026) is shown but never competes for "cheapest"
   (label "valor de referencia" + hint to calibrate). A calibration stores
-  `ventaAtCalibration` (the reference venta in use, override included) and
+  `ventaAtCalibration` (the house's venta, never the shop rate) and
   follows the market: rate × todayVenta / ventaAtCalibration, competes,
   "estimado desde tu calibración del DD/MM", "· recalibrá" after 30 days.
   A legacy calibration (no or out-of-range `ventaAtCalibration`) competes
@@ -94,11 +96,11 @@ cached in memory (30 min). The resolution and the scraping cache live in
   A calibration whose rate is outside 4,000–10,000 is never saved, and a stored
   one is ignored with a notice (decided 26/12/2026; web only for now).
 - **No market rate** (never fall back to exchangerate-api or similar). No rate → "-",
-  plus a visible hint to retry or type the rate manually.
+  plus a visible hint to retry or type the shop's rate.
 - **"en vivo" is earned (decided 26/12/2026):** only a rate fetched successfully
   in this session under 45 min ago (`LIVE_MAX_AGE_MS`, `src/lib/rates.ts`).
   Otherwise the number stays but is dated: "🟡 sin conexión · tasa del DD/MM
-  HH:MM" (Paraguay time). A typed venta says "tasa manual". The service worker
+  HH:MM" (Paraguay time). The service worker
   must not cache dolarapi.com: it would pass an old rate off as fresh.
 - **Opens without internet:** the service worker precaches "/" with its scripts
   (registered by `src/app/RegisterServiceWorker.tsx`, production only). Undoing
