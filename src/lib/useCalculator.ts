@@ -1,14 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ARSRates, Conversion, EffectiveRate } from './types';
+import type { ARSRates, CalibratedWallet, Conversion, EffectiveRate } from './types';
 import {
   loadCalculatorData,
   saveCalculatorData,
-  clearDollarAppCalibration,
+  clearCalibration,
   isStoredCalibrationOutOfRange,
-  loadDollarAppCalibration,
-  saveEffectiveDollarAppRate,
+  loadCalibration,
+  saveCalibration,
 } from './storage';
 import {
   fetchARSRates,
@@ -61,10 +61,10 @@ export const useCalculator = () => {
   // True once the first try has ended: only then can a rate be called missing.
   const [houseRatesTried, setHouseRatesTried] = useState(false);
   const [arsRatesTried, setArsRatesTried] = useState(false);
-  // null until the user calibrates DollarApp with a real purchase.
-  const [dollarAppCalibration, setDollarAppCalibration] = useState<EffectiveRate | null>(null);
+  // null until the user calibrates that wallet with a real purchase.
+  const [calibrations, setCalibrations] = useState<Record<CalibratedWallet, EffectiveRate | null>>({ arq: null, wallbit: null });
   // A saved calibration outside 4.000–10.000 is ignored, and the page says so.
-  const [isCalibrationIgnored, setIsCalibrationIgnored] = useState(false);
+  const [ignoredCalibrations, setIgnoredCalibrations] = useState<Record<CalibratedWallet, boolean>>({ arq: false, wallbit: false });
   const [showOptionalArs, setShowOptionalArs] = useState(false);
   const [showCustomFee, setShowCustomFee] = useState(false);
   const [expansions, setExpansions] = useState<Record<string, boolean>>({ chaco: false });
@@ -77,8 +77,8 @@ export const useCalculator = () => {
   const houseIsLiveRef = useRef(false);
 
   const loadSavedData = useCallback(() => {
-    setDollarAppCalibration(loadDollarAppCalibration());
-    setIsCalibrationIgnored(isStoredCalibrationOutOfRange());
+    setCalibrations({ arq: loadCalibration('arq'), wallbit: loadCalibration('wallbit') });
+    setIgnoredCalibrations({ arq: isStoredCalibrationOutOfRange('arq'), wallbit: isStoredCalibrationOutOfRange('wallbit') });
     setShopRateText(readShopRate() ?? '');
     setTouristChoices(readTouristChoices());
 
@@ -111,10 +111,10 @@ export const useCalculator = () => {
     setHouseRatesTried(true);
   }, []);
 
-  /** Saves a real purchase as the DollarApp calibration, with the reference
+  /** Saves a real purchase as the wallet's calibration, with the reference
    *  venta of that moment so later estimates can follow the market. A rate
    *  outside 4.000–10.000 (a typo) is not saved: returns false. */
-  const calibrateDollarAppRate = useCallback((pygPaid: number, usdDebited: number, ventaNow: number | null): boolean => {
+  const calibrateWallet = useCallback((wallet: CalibratedWallet, pygPaid: number, usdDebited: number, ventaNow: number | null): boolean => {
     const measured = pygPaid / usdDebited;
     if (!isRateInRange(measured)) return false;
     const rate: EffectiveRate = {
@@ -122,16 +122,16 @@ export const useCalculator = () => {
       measuredAt: new Date().toISOString().slice(0, 10),
     };
     if (ventaNow && ventaNow > 0) rate.ventaAtCalibration = ventaNow;
-    saveEffectiveDollarAppRate(rate);
-    setDollarAppCalibration(rate);
-    setIsCalibrationIgnored(false);
+    saveCalibration(wallet, rate);
+    setCalibrations((prev) => ({ ...prev, [wallet]: rate }));
+    setIgnoredCalibrations((prev) => ({ ...prev, [wallet]: false }));
     return true;
   }, []);
 
-  const deleteDollarAppCalibration = useCallback(() => {
-    clearDollarAppCalibration();
-    setDollarAppCalibration(null);
-    setIsCalibrationIgnored(false);
+  const deleteCalibration = useCallback((wallet: CalibratedWallet) => {
+    clearCalibration(wallet);
+    setCalibrations((prev) => ({ ...prev, [wallet]: null }));
+    setIgnoredCalibrations((prev) => ({ ...prev, [wallet]: false }));
   }, []);
 
   const fetchRates = useCallback(async () => {
@@ -267,10 +267,10 @@ export const useCalculator = () => {
     houseRatesTried,
     arsRatesTried,
     refreshAll,
-    dollarAppCalibration,
-    calibrateDollarAppRate,
-    isCalibrationIgnored,
-    deleteDollarAppCalibration,
+    calibrations,
+    calibrateWallet,
+    ignoredCalibrations,
+    deleteCalibration,
     showOptionalArs,
     setShowOptionalArs,
     showCustomFee,

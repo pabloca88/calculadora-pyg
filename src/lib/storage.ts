@@ -1,9 +1,12 @@
-import type { ARSRates, SavedCalculatorData, CachedARSData, EffectiveRate } from './types';
+import type { ARSRates, SavedCalculatorData, CachedARSData, CalibratedWallet, EffectiveRate } from './types';
 import { isRateInRange } from './pygScraping';
 
 const STORAGE_KEY = 'pyg_calc_v7';
 const STORAGE_KEY_ARS = 'pyg_calc_v7_ars';
-const STORAGE_KEY_EFFECTIVE_DOLLARAPP = 'pyg_calc_effective_dollarapp';
+const CALIBRATION_KEYS: Record<CalibratedWallet, string> = {
+  arq: 'pyg_calc_effective_dollarapp',
+  wallbit: 'pyg_calc_effective_wallbit',
+};
 
 /**
  * Guarda datos de la calculadora en localStorage
@@ -73,28 +76,28 @@ export const loadARSCacheEntry = (): CachedARSData | null => {
 export const loadARSCache = (): ARSRates | null => loadARSCacheEntry()?.rates ?? null;
 
 /**
- * Saves the user-calibrated effective DollarApp rate.
+ * Saves the user's calibration of a wallet.
  */
-export const saveEffectiveDollarAppRate = (rate: EffectiveRate): void => {
+export const saveCalibration = (wallet: CalibratedWallet, rate: EffectiveRate): void => {
   try {
-    localStorage.setItem(STORAGE_KEY_EFFECTIVE_DOLLARAPP, JSON.stringify(rate));
+    localStorage.setItem(CALIBRATION_KEYS[wallet], JSON.stringify(rate));
   } catch (e) {
-    console.error('Error saving effective DollarApp rate:', e);
+    console.error('Error saving the calibration:', e);
   }
 };
 
-export const clearDollarAppCalibration = (): void => {
+export const clearCalibration = (wallet: CalibratedWallet): void => {
   try {
-    localStorage.removeItem(STORAGE_KEY_EFFECTIVE_DOLLARAPP);
+    localStorage.removeItem(CALIBRATION_KEYS[wallet]);
   } catch (e) {
-    console.error('Error clearing DollarApp calibration:', e);
+    console.error('Error clearing the calibration:', e);
   }
 };
 
 /** Whatever well-formed calibration is stored, in range or not. */
-const readStoredCalibration = (): EffectiveRate | null => {
+const readStoredCalibration = (wallet: CalibratedWallet): EffectiveRate | null => {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY_EFFECTIVE_DOLLARAPP);
+    const saved = localStorage.getItem(CALIBRATION_KEYS[wallet]);
     if (!saved) return null;
     const parsed = JSON.parse(saved);
     if (!parsed || typeof parsed.rate !== 'number' || !(parsed.rate > 0) || typeof parsed.measuredAt !== 'string') {
@@ -104,26 +107,25 @@ const readStoredCalibration = (): EffectiveRate | null => {
     if (typeof parsed.ventaAtCalibration === 'number') calibration.ventaAtCalibration = parsed.ventaAtCalibration;
     return calibration;
   } catch (e) {
-    console.error('Error loading DollarApp calibration:', e);
+    console.error('Error loading the calibration:', e);
     return null;
   }
 };
 
 /**
- * The user's own DollarApp calibration, or null if they never measured one
- * (the shipped reference value is then shown but never compared, see
- * estimateDollarAppRate). Calibrations saved before 16/11/2026 have no
+ * The user's own calibration of a wallet, or null if they never measured one
+ * (see estimateDollarAppRate and estimateWallbitRate for what is used then). Calibrations saved before 16/11/2026 have no
  * ventaAtCalibration and load as legacy (unadjusted). One outside
  * 4.000–10.000 (a typo saved before the range check existed) is ignored.
  */
-export const loadDollarAppCalibration = (): EffectiveRate | null => {
-  const stored = readStoredCalibration();
+export const loadCalibration = (wallet: CalibratedWallet): EffectiveRate | null => {
+  const stored = readStoredCalibration(wallet);
   return stored && isRateInRange(stored.rate) ? stored : null;
 };
 
 /** True when a saved calibration is being ignored, so the page can say so. */
-export const isStoredCalibrationOutOfRange = (): boolean => {
-  const stored = readStoredCalibration();
+export const isStoredCalibrationOutOfRange = (wallet: CalibratedWallet): boolean => {
+  const stored = readStoredCalibration(wallet);
   return stored !== null && !isRateInRange(stored.rate);
 };
 
@@ -134,7 +136,7 @@ export const clearStorage = (): void => {
   try {
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(STORAGE_KEY_ARS);
-    localStorage.removeItem(STORAGE_KEY_EFFECTIVE_DOLLARAPP);
+    for (const key of Object.values(CALIBRATION_KEYS)) localStorage.removeItem(key);
   } catch (e) {
     console.error('Error clearing storage:', e);
   }

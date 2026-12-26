@@ -10,15 +10,15 @@ import {
   MERCADO_PAGO_METHOD,
   SHOP_RATE_METHOD,
   WALLET_METHODS,
-  DOLLARAPP_CALIBRATE_HINT,
+  calibrateHint,
   calcPaymentMethod,
   calcReferenceUsdAmount,
-  calcWallbitUsd,
   comparableMethods,
-  dollarAppRateLabel,
   estimateDollarAppRate,
+  estimateWallbitRate,
   getCheapestMethodIds,
   priceWithoutIva,
+  walletRateLabel,
 } from '@/lib/calculator';
 import { isRateInRange } from '@/lib/pygScraping';
 import { parseShopRate } from '@/lib/shopRate';
@@ -50,10 +50,10 @@ export default function Page() {
     houseRatesTried,
     arsRatesTried,
     refreshAll,
-    dollarAppCalibration,
-    calibrateDollarAppRate,
-    isCalibrationIgnored,
-    deleteDollarAppCalibration,
+    calibrations,
+    calibrateWallet,
+    ignoredCalibrations,
+    deleteCalibration,
     showOptionalArs,
     setShowOptionalArs,
     expansions,
@@ -115,19 +115,31 @@ export default function Page() {
   const oficialARS = hasAmount && arsRates.oficial ? usdAmount * arsRates.oficial : null;
   const tarjetaARS = hasAmount && arsRates.tarjeta ? usdAmount * arsRates.tarjeta : null;
 
-  // ARQ / DollarApp: the only method with its own rate. Without a user
-  // calibration the shipped reference value is shown but never competes for
-  // "cheapest"; a calibration follows the market (see estimateDollarAppRate).
-  const dollarApp = estimateDollarAppRate(dollarAppCalibration, houseVenta);
+  // The wallets with their own rate, which the user can calibrate with a real
+  // purchase; the calibration follows the market (see estimateDollarAppRate).
+  // Without one, DollarApp shows a reference value that never competes for
+  // "cheapest", and Wallbit an estimate with its published fee.
+  const walletEstimates = {
+    'arq-dolarapp': estimateDollarAppRate(calibrations.arq, houseVenta),
+    wallbit: estimateWallbitRate(calibrations.wallbit, calibrations.wallbit ? houseVenta : referenceVenta),
+  };
+  const ownRate = (methodId: string) =>
+    methodId === 'arq-dolarapp' || methodId === 'wallbit' ? walletEstimates[methodId] : null;
+  // The chosen wallet, if it can be calibrated.
+  const calibWallet = selectedWallet === 'payoneer' ? null : selectedWallet === 'wallbit' ? 'wallbit' : 'arq';
+  const calibName = calibWallet === 'wallbit' ? 'Wallbit' : 'DollarApp';
+  const calibEstimate = walletEstimates[calibWallet === 'wallbit' ? 'wallbit' : 'arq-dolarapp'];
+  const isCalibrationIgnored = calibWallet !== null && ignoredCalibrations[calibWallet];
 
   const handleSaveCalibration = () => {
+    if (!calibWallet) return;
     const pygPaid = parseNumber(calibGs);
     const usdDebited = parseARSRate(calibUsd);
     if (!pygPaid || !usdDebited) {
       setCalibError('Completá los dos montos: guaraníes pagados y dólares debitados.');
       return;
     }
-    if (!calibrateDollarAppRate(pygPaid, usdDebited, houseVenta)) {
+    if (!calibrateWallet(calibWallet, pygPaid, usdDebited, houseVenta)) {
       const measured = (pygPaid / usdDebited).toLocaleString('es-PY', { maximumFractionDigits: 2 });
       setCalibError(`Esa operación da ₲${measured} por dólar. Tiene que estar entre ₲4.000 y ₲10.000. Revisá los montos.`);
       return;
@@ -140,22 +152,28 @@ export default function Page() {
 
   // Confirmed because redoing it takes a real purchase.
   const handleDeleteCalibration = () => {
-    if (window.confirm('¿Borrar la calibración de DollarApp?')) deleteDollarAppCalibration();
+    if (calibWallet && window.confirm(`¿Borrar la calibración de ${calibName}?`)) deleteCalibration(calibWallet);
   };
 
-  const openDollarAppCalibration = () => {
+  // Amounts typed for one wallet must not be saved as another's.
+  const handleWalletChange = (wallet: string) => {
+    setSelectedWallet(wallet);
+    setCalibGs('');
+    setCalibUsd('');
+    setCalibError('');
+  };
+
+  const openCalibration = () => {
     setShowCalibForm(true);
-    document.getElementById('dollarapp-calibration')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    document.getElementById('wallet-calibration')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
   const getUsdAmountForMethod = (methodId: string): number => {
     const pyg = pygToPay(methodId);
-    if (methodId === WALLET_METHODS.wallbit.id) return calcWallbitUsd(pyg, referenceVenta) ?? 0;
     const rate =
-      methodId === 'arq-dolarapp' ? dollarApp.rate
-        : methodId === 'efectivo-usd' ? houseCompra
-          : methodId === SHOP_RATE_METHOD.id ? shopRateValue
-            : referenceVenta;
+      methodId === 'efectivo-usd' ? houseCompra
+        : methodId === SHOP_RATE_METHOD.id ? shopRateValue
+          : ownRate(methodId)?.rate ?? referenceVenta;
     return calcReferenceUsdAmount(pyg, rate) ?? 0;
   };
 
@@ -181,7 +199,7 @@ export default function Page() {
     ...(shopRateValue ? [SHOP_RATE_METHOD] : []),
   ];
   const cheapestIds = hasAmount && arsRatesForPayment
-    ? getCheapestMethodIds(getUsdAmountForMethod, arsRatesForPayment, comparableMethods(paymentCards, dollarApp))
+    ? getCheapestMethodIds(getUsdAmountForMethod, arsRatesForPayment, comparableMethods(paymentCards, walletEstimates))
     : [];
 
   // Same winner as the ⭐ badge, repeated right under the amount. On a tie the
@@ -426,18 +444,18 @@ export default function Page() {
                   ? calcPaymentMethod(method, methodUsdAmount, arsRatesForPayment)
                   : null;
 
-              const feeLabel = method.fee > 0 ? `+${method.fee}%` : '0% comisión';
+              const feeLabel = method.id === 'wallbit' && calibrations.wallbit ? 'comisión incluida' : method.fee > 0 ? `+${method.fee}%` : '0% comisión';
               const networkFeeLabel = method.network ? `${method.network} · ${feeLabel}` : feeLabel;
               const inARS = arsRates.oficial ? ` · ≈ AR$${formatCurrency(methodUsdAmount * arsRates.oficial)}` : '';
               const rateLabel =
                 method.id === SHOP_RATE_METHOD.id
                   ? `Tasa del local ₲${shopRate}${inARS}`
                   : method.id === WALLET_METHODS.wallbit.id
-                  ? `Estimado: ₲${referenceVenta?.toLocaleString('es-PY')} +${method.fee}%${inARS}`
+                  ? `${walletRateLabel(walletEstimates.wallbit)}${inARS}`
                   : method.id === 'efectivo-usd'
                     ? houseCompra ? `Compra ₲${houseCompra.toLocaleString('es-PY')}` : 'Falta la tasa de compra'
                     : method.id === 'arq-dolarapp'
-                      ? dollarAppRateLabel(dollarApp)
+                      ? walletRateLabel(walletEstimates['arq-dolarapp'])
                       : method.rateType === 'tarjeta' ? 'Dólar Tarjeta +30%' :
                         method.fee > 0 ? `Tasa Mastercard +${method.fee}%` : 'Tasa interbancaria';
 
@@ -466,15 +484,15 @@ export default function Page() {
                     </div>
                     <span className="conv-card-chevron">{expansions[method.id] ? '▲' : '▼'}</span>
                   </button>
-                  {method.id === 'arq-dolarapp' && !dollarApp.competes && (
+                  {ownRate(method.id) && (!calibEstimate.competes || isCalibrationIgnored) && (
                     <button
                       type="button"
                       className="pyg-auto-custom-toggle dollarapp-hint-button"
-                      onClick={openDollarAppCalibration}
+                      onClick={openCalibration}
                     >
                       {isCalibrationIgnored
                         ? '⚠️ Tu calibración está fuera de rango y no se usa. Registrá otra operación'
-                        : `📊 ${DOLLARAPP_CALIBRATE_HINT}`}
+                        : `📊 ${calibrateHint(calibName)}`}
                     </button>
                   )}
                   {expansions[method.id] && (
@@ -507,7 +525,7 @@ export default function Page() {
               id="wallet-select"
               className="wallet-select"
               value={selectedWallet}
-              onChange={(e) => setSelectedWallet(e.target.value)}
+              onChange={(e) => handleWalletChange(e.target.value)}
             >
               {WALLETS.map((w) => (
                 <option key={w.value} value={w.value}>{w.label}</option>
@@ -515,18 +533,22 @@ export default function Page() {
             </select>
           </div>
 
-          {selectedWallet === 'arq' && (
-            <div className="calib-section" id="dollarapp-calibration">
-              <div className="conv-expand-label">Tasa DollarApp: {dollarAppRateLabel(dollarApp)}</div>
+          {calibWallet && (
+            <div className="calib-section" id="wallet-calibration">
+              <div className="conv-expand-label">
+                Tasa {calibName}: {calibEstimate.rate > 0 ? walletRateLabel(calibEstimate) : '-'}
+              </div>
               {isCalibrationIgnored ? (
                 <p className="rate-missing-hint calib-message" role="status">
                   Tu calibración guardada está fuera de rango (₲4.000 a ₲10.000 por dólar) y no se usa.
                   Borrala o registrá otra operación.
                 </p>
-              ) : !dollarApp.competes && (
-                <div className="conv-expand-label dollarapp-hint">{DOLLARAPP_CALIBRATE_HINT}</div>
+              ) : calibEstimate.kind === 'published' ? (
+                <div className="conv-expand-label dollarapp-hint">Registrá una compra real para usar tu tasa.</div>
+              ) : !calibEstimate.competes && (
+                <div className="conv-expand-label dollarapp-hint">{calibrateHint(calibName)}</div>
               )}
-              {(dollarAppCalibration || isCalibrationIgnored) && (
+              {(calibrations[calibWallet] || isCalibrationIgnored) && (
                 <button type="button" className="pyg-auto-custom-toggle calib-delete" onClick={handleDeleteCalibration}>
                   Borrar calibración
                 </button>

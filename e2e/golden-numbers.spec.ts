@@ -14,7 +14,7 @@ const WALLETS = {
   arq: { card: ['ARQ / DollarApp', 'AR$151.934,97', '₲5.991,05/USD · valor de referencia'], winner: CASH },
   payoneer: { card: ['Payoneer', 'AR$149.940,86', 'Tasa Mastercard +1.8%'], winner: ['Payoneer · AR$149.940,86'] },
   wallbit: {
-    card: ['Wallbit', 'U$D 90,78', 'Estimado: ₲6.180 +2% · ≈ AR$150.235,44'],
+    card: ['Wallbit', 'U$D 90,78', '₲6.058,82/USD · estimado, +2% incluido · ≈ AR$150.235,44'],
     winner: ['Wallbit · U$D 90,78', '≈ AR$150.235'],
   },
 };

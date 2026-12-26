@@ -193,6 +193,83 @@ test.describe('DollarApp calibration guard', () => {
   });
 });
 
+test.describe('Wallbit calibration', () => {
+  const KEY = 'pyg_calc_effective_wallbit';
+  const stored = (page: Page, key = KEY) => page.evaluate((k) => localStorage.getItem(k), key);
+  const card = (page: Page) => page.locator('.payment-card').filter({ hasText: 'Wallbit' });
+  const calib = (page: Page) => page.locator('.calib-section');
+  const label = (page: Page) => card(page).locator('.payment-card-label');
+
+  const open = async (page: Page) => {
+    await mockOnline(page);
+    await page.goto('/');
+    await expect(box(page, 0).locator('.result-box-label')).toHaveText('🟢 en vivo');
+    await enterAmount(page, '550000');
+    await page.locator('#wallet-select').selectOption('wallbit');
+  };
+  const register = async (page: Page, gs: string, usd: string) => {
+    const form = calib(page).getByPlaceholder('Monto pagado en Gs');
+    if (!(await form.isVisible())) await calib(page).getByRole('button', { name: /Registrar operación real/ }).click();
+    await form.fill(gs);
+    await calib(page).getByPlaceholder('USD debitados en la app').fill(usd);
+    await calib(page).getByRole('button', { name: 'Guardar tasa' }).click();
+  };
+
+  test('a real purchase replaces the estimate, survives a reload, and can be deleted', async ({ page }) => {
+    await open(page);
+    await expect(label(page)).toContainText('₲6.058,82/USD · estimado, +2% incluido');
+    await expect(calib(page).getByRole('button', { name: 'Borrar calibración' })).toHaveCount(0);
+
+    // Out of range: explained, never saved, the estimate stays.
+    await register(page, '100000', '1,6');
+    await expect(calib(page).getByRole('alert')).toHaveText(
+      'Esa operación da ₲62.500 por dólar. Tiene que estar entre ₲4.000 y ₲10.000. Revisá los montos.'
+    );
+    expect(await stored(page)).toBeNull();
+    await expect(card(page).locator('.payment-card-value')).toHaveText('U$D 90,78');
+
+    await register(page, '100000', '16');
+    await expect(label(page)).toContainText('₲6.250/USD · estimado desde tu calibración del');
+    await expect(card(page).locator('.payment-card-value')).toHaveText('U$D 88,00');
+    await expect(card(page)).toContainText('Visa · comisión incluida');
+    expect(await stored(page, 'pyg_calc_effective_dollarapp')).toBeNull(); // DollarApp's own is untouched
+
+    await page.reload();
+    await enterAmount(page, '550000');
+    await page.locator('#wallet-select').selectOption('wallbit');
+    await expect(card(page).locator('.payment-card-value')).toHaveText('U$D 88,00');
+
+    page.once('dialog', async (dialog) => {
+      expect(dialog.message()).toBe('¿Borrar la calibración de Wallbit?');
+      await dialog.accept();
+    });
+    await calib(page).getByRole('button', { name: 'Borrar calibración' }).click();
+    await expect(label(page)).toContainText('estimado, +2% incluido');
+    expect(await stored(page)).toBeNull();
+  });
+
+  test('one saved out of range is ignored and says so; the estimate still competes', async ({ page }) => {
+    await page.addInitScript((key) => localStorage.setItem(key,
+      JSON.stringify({ rate: 62500, measuredAt: '2026-12-20', ventaAtCalibration: 6180 })), KEY);
+    await open(page);
+    await expect(calib(page).getByRole('status')).toContainText('fuera de rango');
+    await expect(card(page)).toContainText('fuera de rango');
+    await expect(card(page).locator('.payment-card-value')).toHaveText('U$D 90,78');
+    await expect(card(page).locator('.cheapest-badge')).toBeVisible();
+  });
+
+  test('amounts typed for one wallet are not carried over to the other', async ({ page }) => {
+    await open(page);
+    await calib(page).getByRole('button', { name: /Registrar operación real/ }).click();
+    await calib(page).getByPlaceholder('Monto pagado en Gs').fill('100000');
+    await page.locator('#wallet-select').selectOption('arq');
+    await expect(calib(page)).toContainText('Tasa DollarApp:');
+    await expect(calib(page).getByPlaceholder('Monto pagado en Gs')).toHaveValue('');
+    await page.locator('#wallet-select').selectOption('payoneer');
+    await expect(calib(page)).toHaveCount(0);
+  });
+});
+
 test.describe('no rate at all', () => {
   const retry = (page: Page) => page.getByRole('button', { name: /^Reintent/ });
   const cardsMessage = (page: Page) => page.locator('.empty-state-mini');

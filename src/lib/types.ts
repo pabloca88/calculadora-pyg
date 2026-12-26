@@ -40,8 +40,10 @@ export interface ExchangeHouseRate {
   source: 'api' | 'manual' | 'none';
 }
 
-// User-calibrated effective rate (e.g. DollarApp) for wallets that don't
-// publish a rate.
+/** Wallets the user can calibrate with a real purchase. */
+export type CalibratedWallet = 'arq' | 'wallbit';
+
+// User-calibrated effective rate, for wallets whose ₲ rate the app can't read.
 export interface EffectiveRate {
   rate: number;
   measuredAt: string; // ISO date 'YYYY-MM-DD'

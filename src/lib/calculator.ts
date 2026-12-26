@@ -171,19 +171,8 @@ export const WALLET_METHODS: Record<'arq' | 'payoneer' | 'wallbit', PaymentMetho
     network: 'Visa',
     rateType: 'market', // the balance is in dollars, like cash
     fee: 2,
-    note: 'Paga con tu saldo en dólares: tasa Visa + 2% por comprar en otra moneda. La tasa Visa del día no es pública para la app, así que la estimamos con la tasa de venta: el débito real puede variar.',
+    note: 'Paga con tu saldo en dólares: tasa Visa + 2% por comprar en otra moneda. La app no puede leer la tasa Visa del día, así que la estima con la tasa de venta hasta que registres una compra real.',
   },
-};
-
-/**
- * Dollars Wallbit debits for a purchase in guaraníes: Visa's rate + 2%, the fee
- * for paying in another currency on every plan (https://www.wallbit.io/en/pricing,
- * read 26/12/2026). UNVERIFIED: Visa's ₲ rate, which the app can't read; the
- * house's venta stands in for it, as it does for Payoneer.
- */
-export const calcWallbitUsd = (pygAmount: number, referenceVenta: number | null): number | null => {
-  const usd = calcReferenceUsdAmount(pygAmount, referenceVenta);
-  return usd === null ? null : usd * (1 + WALLET_METHODS.wallbit.fee / 100);
 };
 
 export function calcPaymentMethod(
@@ -235,11 +224,11 @@ export function getCheapestMethodIds(
     .map(c => c.id);
 }
 
-// ─── DollarApp effective rate (decided 16/11/2026) ───────────────────────
+// ─── Calibrated wallets: DollarApp (16/11/2026), Wallbit (26/12/2026) ─────
 // DollarApp doesn't publish its rate; the user calibrates it with a real
 // purchase (₲ paid / USD debited). Its rate moves with the market, so:
 //   - no calibration → the shipped reference value is shown but never
-//     competes for "cheapest";
+//     competes for "cheapest" (Wallbit: see estimateWallbitRate);
 //   - calibration with the venta of that day → today's estimate is
 //     rate × todayVenta / ventaAtCalibration (keeps competing; after 30
 //     days it also asks to recalibrate);
@@ -249,16 +238,16 @@ export function getCheapestMethodIds(
 /** Reference DollarApp rate measured 28/07/2026; shown, never compared. */
 export const DOLLARAPP_REFERENCE: EffectiveRate = { rate: 5991.05, measuredAt: '2026-07-28' };
 export const DOLLARAPP_RECALIBRATE_AFTER_DAYS = 30;
-export const DOLLARAPP_CALIBRATE_HINT = 'Calibrá DollarApp con tu última compra para compararlo';
+export const calibrateHint = (wallet: string) => `Calibrá ${wallet} con tu última compra para compararlo`;
 
-export type DollarAppEstimateKind = 'reference' | 'adjusted' | 'unadjusted';
+export type WalletEstimateKind = 'reference' | 'published' | 'adjusted' | 'unadjusted';
 
-export interface DollarAppEstimate {
-  /** ₲ per USD used for the ARQ / DollarApp card today. */
+export interface WalletRateEstimate {
+  /** ₲ per USD used for the wallet's card today, fees included. */
   rate: number;
   /** Whether it takes part in the "cheapest" comparison. */
   competes: boolean;
-  kind: DollarAppEstimateKind;
+  kind: WalletEstimateKind;
   measuredAt: string;
   needsRecalibration: boolean;
 }
@@ -271,7 +260,7 @@ export function estimateDollarAppRate(
   calibration: EffectiveRate | null,
   todayVenta: number | null,
   now = Date.now()
-): DollarAppEstimate {
+): WalletRateEstimate {
   if (!calibration) {
     return { rate: DOLLARAPP_REFERENCE.rate, competes: false, kind: 'reference', measuredAt: DOLLARAPP_REFERENCE.measuredAt, needsRecalibration: true };
   }
@@ -289,19 +278,39 @@ export function estimateDollarAppRate(
   return { rate: calibration.rate, competes: !old, kind: 'unadjusted', measuredAt: calibration.measuredAt, needsRecalibration: old };
 }
 
-/** The methods that take part in "cheapest": ARQ/DollarApp only when it competes. */
-export const comparableMethods = (methods: PaymentMethod[], estimate: DollarAppEstimate): PaymentMethod[] =>
-  methods.filter((m) => m.id !== 'arq-dolarapp' || estimate.competes);
+/**
+ * Wallbit: the user's calibration, by the same rules as DollarApp's, or else the
+ * reference rate less the 2% it publishes for paying in another currency, on every
+ * plan (https://www.wallbit.io/en/pricing, read 26/12/2026). That one competes,
+ * like Payoneer's. UNVERIFIED: Visa's ₲ rate, which the venta stands in for.
+ */
+export function estimateWallbitRate(
+  calibration: EffectiveRate | null,
+  todayVenta: number | null,
+  now = Date.now()
+): WalletRateEstimate {
+  if (calibration) return estimateDollarAppRate(calibration, todayVenta, now);
+  const rate = (todayVenta ?? 0) / (1 + WALLET_METHODS.wallbit.fee / 100);
+  return { rate, competes: true, kind: 'published', measuredAt: '', needsRecalibration: false };
+}
+
+/** The methods that take part in "cheapest": a wallet with its own rate only when it competes. */
+export const comparableMethods = (
+  methods: PaymentMethod[],
+  estimates: Partial<Record<string, WalletRateEstimate>>
+): PaymentMethod[] => methods.filter((m) => estimates[m.id]?.competes ?? true);
 
 /** "DD/MM" from 'YYYY-MM-DD'. */
 const dayMonth = (isoDate: string): string => isoDate.slice(5).split('-').reverse().join('/');
 
-/** Label for the DollarApp rate, e.g. "₲6.495,56/USD · estimado desde tu calibración del 16/11". */
-export function dollarAppRateLabel(estimate: DollarAppEstimate): string {
+/** Label for a wallet's rate, e.g. "₲6.495,56/USD · estimado desde tu calibración del 16/11". */
+export function walletRateLabel(estimate: WalletRateEstimate): string {
   const rate = `₲${estimate.rate.toLocaleString('es-PY', { maximumFractionDigits: 2 })}/USD`;
   const detail =
     estimate.kind === 'reference'
       ? 'valor de referencia'
+      : estimate.kind === 'published'
+      ? `estimado, +${WALLET_METHODS.wallbit.fee}% incluido`
       : estimate.kind === 'adjusted'
         ? `estimado desde tu calibración del ${dayMonth(estimate.measuredAt)}`
         : `medida ${dayMonth(estimate.measuredAt)}`;

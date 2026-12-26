@@ -5,10 +5,11 @@ import {
   PAYMENT_METHODS_AR,
   WALLET_METHODS,
   comparableMethods,
-  dollarAppRateLabel,
+  walletRateLabel,
   estimateDollarAppRate,
+  estimateWallbitRate,
   getCheapestMethodIds,
-  type DollarAppEstimate,
+  type WalletRateEstimate,
 } from '../calculator';
 
 // Today (16/11/2026): venta 6.180, oficial 1.575, tarjeta 2.047,5.
@@ -25,11 +26,11 @@ const cards = [
 ];
 
 /** Same wiring as page.tsx: ARQ uses its own rate, the rest the reference venta. */
-const cheapest = (estimate: DollarAppEstimate) =>
+const cheapest = (estimate: WalletRateEstimate) =>
   getCheapestMethodIds(
     (id) => (id === 'arq-dolarapp' ? PYG / estimate.rate : PYG / VENTA),
     ARS,
-    comparableMethods(cards, estimate)
+    comparableMethods(cards, { 'arq-dolarapp': estimate })
   );
 
 const daysAgo = (days: number) => new Date(NOW - days * 86_400_000).toISOString().slice(0, 10);
@@ -72,7 +73,7 @@ describe('DollarApp estimate — rules', () => {
   it('legacy calibration older than 30 days is shown but stops competing', () => {
     const e = estimateDollarAppRate({ rate: 6020.5, measuredAt: daysAgo(31) }, VENTA, NOW);
     expect(e).toMatchObject({ rate: 6020.5, competes: false, kind: 'unadjusted', needsRecalibration: true });
-    expect(comparableMethods(cards, e).map((m) => m.id)).not.toContain('arq-dolarapp');
+    expect(comparableMethods(cards, { 'arq-dolarapp': e }).map((m) => m.id)).not.toContain('arq-dolarapp');
   });
 
   it('a stored venta outside 4.000–10.000 is ignored (treated as legacy)', () => {
@@ -82,28 +83,53 @@ describe('DollarApp estimate — rules', () => {
 
   it('Payoneer is never filtered', () => {
     const e = estimateDollarAppRate(null, VENTA, NOW);
-    expect(comparableMethods([WALLET_METHODS.payoneer], e)).toEqual([WALLET_METHODS.payoneer]);
+    expect(comparableMethods([WALLET_METHODS.payoneer], { 'arq-dolarapp': e })).toEqual([WALLET_METHODS.payoneer]);
   });
 });
 
-describe('dollarAppRateLabel', () => {
+describe('walletRateLabel', () => {
   it('labels each case in es-AR', () => {
-    expect(dollarAppRateLabel(estimateDollarAppRate(null, VENTA, NOW))).toBe('₲5.991,05/USD · valor de referencia');
+    expect(walletRateLabel(estimateDollarAppRate(null, VENTA, NOW))).toBe('₲5.991,05/USD · valor de referencia');
     expect(
-      dollarAppRateLabel(estimateDollarAppRate({ rate: 5991.05, measuredAt: '2026-11-11', ventaAtCalibration: 5700 }, VENTA, NOW))
+      walletRateLabel(estimateDollarAppRate({ rate: 5991.05, measuredAt: '2026-11-11', ventaAtCalibration: 5700 }, VENTA, NOW))
     ).toBe('₲6.495,56/USD · estimado desde tu calibración del 11/11');
     expect(
-      dollarAppRateLabel(estimateDollarAppRate({ rate: 5991.05, measuredAt: '2026-10-01', ventaAtCalibration: 5700 }, VENTA, NOW))
+      walletRateLabel(estimateDollarAppRate({ rate: 5991.05, measuredAt: '2026-10-01', ventaAtCalibration: 5700 }, VENTA, NOW))
     ).toBe('₲6.495,56/USD · estimado desde tu calibración del 01/10 · recalibrá');
-    expect(dollarAppRateLabel(estimateDollarAppRate({ rate: 6020.5, measuredAt: '2026-11-10' }, VENTA, NOW))).toBe(
+    expect(walletRateLabel(estimateDollarAppRate({ rate: 6020.5, measuredAt: '2026-11-10' }, VENTA, NOW))).toBe(
       '₲6.020,5/USD · medida 10/11'
     );
-    expect(dollarAppRateLabel(estimateDollarAppRate({ rate: 6020.5, measuredAt: '2026-10-01' }, VENTA, NOW))).toBe(
+    expect(walletRateLabel(estimateDollarAppRate({ rate: 6020.5, measuredAt: '2026-10-01' }, VENTA, NOW))).toBe(
       '₲6.020,5/USD · medida 01/10 · recalibrá'
     );
   });
 
   it('reference value is the one measured on 28/07/2026', () => {
     expect(DOLLARAPP_REFERENCE).toEqual({ rate: 5991.05, measuredAt: '2026-07-28' });
+  });
+});
+
+describe('Wallbit estimate', () => {
+  it('without a calibration: the venta less the published 2%, and it competes', () => {
+    const e = estimateWallbitRate(null, VENTA, NOW);
+    expect(e).toMatchObject({ competes: true, kind: 'published', needsRecalibration: false });
+    expect(e.rate).toBeCloseTo(6058.82, 2); // 6.180 / 1,02
+    expect(PYG / e.rate).toBeCloseTo(90.78, 2);
+    expect(walletRateLabel(e)).toBe('₲6.058,82/USD · estimado, +2% incluido');
+  });
+
+  it('with one: the measured rate, fee already inside, by the same rules as DollarApp', () => {
+    const calibration = { rate: 6250, measuredAt: '2026-11-15', ventaAtCalibration: VENTA };
+    const e = estimateWallbitRate(calibration, VENTA, NOW);
+    expect(e).toEqual(estimateDollarAppRate(calibration, VENTA, NOW));
+    expect(e.rate).toBe(6250);
+    expect(PYG / e.rate).toBeCloseTo(88, 10);
+    expect(walletRateLabel(e)).toBe('₲6.250/USD · estimado desde tu calibración del 15/11');
+    // It follows the market from the day it was measured.
+    expect(estimateWallbitRate(calibration, 6300, NOW).rate).toBeCloseTo((6250 * 6300) / 6180, 6);
+  });
+
+  it('no venta at all: no rate, never NaN', () => {
+    expect(estimateWallbitRate(null, null, NOW).rate).toBe(0);
   });
 });

@@ -116,3 +116,14 @@ test('typical tourist: every method without IVA, Wallbit wins', { tag: '@sanity'
   await rateField(page).fill('6070');
   await expect(winners(page)).toHaveText([SHOP]);
 });
+
+test('typical tourist who calibrated Wallbit at ₲6.250: it wins by more', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('pyg_calc_effective_wallbit',
+    JSON.stringify({ rate: 6250, measuredAt: new Date().toISOString().slice(0, 10), ventaAtCalibration: 6180 })));
+  await open(page);
+  await page.locator('#wallet-select').selectOption('wallbit');
+  await rateField(page).fill('5900');
+  await page.getByRole('switch', { name: 'Descuento turista (sin IVA)' }).click();
+  await expect(page.locator('.payment-card-value')).toHaveText(['AR$174.069,58', 'AR$174.069,58', 'U$D 80,00', 'U$D 84,75', 'U$D 84,75']);
+  await expect(cheapest(page)).toHaveText(['⭐ Más barato · sin IVA', 'Wallbit · U$D 80,00', '≈ AR$132.400']);
+});

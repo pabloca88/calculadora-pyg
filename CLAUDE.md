@@ -75,10 +75,13 @@ cached in memory (30 min). The resolution and the scraping cache live in
   number: the U$D box, AR$ Oficial, Tarjeta +30% and every card or wallet use
   `rate.venta` (the Maxi fallback uses its venta too).
 - **Wallbit (added 26/12/2026)** is a third wallet in the selector: a USD balance,
-  so its card is in U$D: ₲ ÷ venta × 1,02 (`calcWallbitUsd`). The 2% is Wallbit's
-  published fee for paying in another currency, on every plan
-  (https://www.wallbit.io/en/pricing). UNVERIFIED: Visa's ₲ rate; the venta stands
-  in for it, and the card says "Estimado".
+  so its card is in U$D. The user calibrates it with a real purchase, like
+  DollarApp: same rules, range and "Borrar calibración", own key
+  (`pyg_calc_effective_wallbit`), fee already inside. Without a calibration it
+  uses venta ÷ 1,02 (`estimateWallbitRate`), labelled "estimado, +2% incluido",
+  and competes. The 2% is Wallbit's published fee for paying in another currency
+  on every plan (https://www.wallbit.io/en/pricing). UNVERIFIED: Visa's ₲ rate;
+  the venta stands in for it.
 - **Efectivo USD = the house's COMPRA (decided 26/12/2026).** It is the only
   method where the user sells dollars, and compra is what the house pays for them.
   `compra` is used nowhere else and is never a fallback: without it that card

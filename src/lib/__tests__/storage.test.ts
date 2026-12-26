@@ -4,10 +4,10 @@ import {
   loadCalculatorData,
   saveARSCache,
   loadARSCache,
-  saveEffectiveDollarAppRate,
-  loadDollarAppCalibration,
+  saveCalibration,
+  loadCalibration,
   isStoredCalibrationOutOfRange,
-  clearDollarAppCalibration,
+  clearCalibration,
   clearStorage,
 } from '../storage';
 import type { ARSRates } from '../types';
@@ -67,60 +67,70 @@ describe('saveARSCache / loadARSCache', () => {
   });
 });
 
-describe('saveEffectiveDollarAppRate / loadDollarAppCalibration', () => {
+describe('saveCalibration / loadCalibration', () => {
   it('returns null when nothing was measured yet (the reference value never counts as a calibration)', () => {
-    expect(loadDollarAppCalibration()).toBeNull();
+    expect(loadCalibration('arq')).toBeNull();
   });
 
   it('round-trips a calibration with the venta of that day', () => {
-    saveEffectiveDollarAppRate({ rate: 6020.5, measuredAt: '2026-11-10', ventaAtCalibration: 6200 });
-    expect(loadDollarAppCalibration()).toEqual({ rate: 6020.5, measuredAt: '2026-11-10', ventaAtCalibration: 6200 });
+    saveCalibration('arq', { rate: 6020.5, measuredAt: '2026-11-10', ventaAtCalibration: 6200 });
+    expect(loadCalibration('arq')).toEqual({ rate: 6020.5, measuredAt: '2026-11-10', ventaAtCalibration: 6200 });
   });
 
   it('loads a calibration saved before 16/11/2026 (no venta) as legacy', () => {
     localStorage.setItem('pyg_calc_effective_dollarapp', JSON.stringify({ rate: 6020.5, measuredAt: '2026-10-01' }));
-    expect(loadDollarAppCalibration()).toEqual({ rate: 6020.5, measuredAt: '2026-10-01' });
+    expect(loadCalibration('arq')).toEqual({ rate: 6020.5, measuredAt: '2026-10-01' });
   });
 
   it('ignores malformed data', () => {
     localStorage.setItem('pyg_calc_effective_dollarapp', '{"rate":"x"}');
-    expect(loadDollarAppCalibration()).toBeNull();
+    expect(loadCalibration('arq')).toBeNull();
     localStorage.setItem('pyg_calc_effective_dollarapp', 'not json');
-    expect(loadDollarAppCalibration()).toBeNull();
+    expect(loadCalibration('arq')).toBeNull();
   });
 });
 
 describe('calibration range (4.000–10.000 ₲ per USD)', () => {
-  const save = (rate: number) => saveEffectiveDollarAppRate({ rate, measuredAt: '2026-12-20', ventaAtCalibration: 6180 });
+  const save = (rate: number) => saveCalibration('arq', { rate, measuredAt: '2026-12-20', ventaAtCalibration: 6180 });
 
   it('ignores a stored typo (₲100.000 / U$D 1,5) and reports it', () => {
     save(100_000 / 1.5);
-    expect(loadDollarAppCalibration()).toBeNull();
-    expect(isStoredCalibrationOutOfRange()).toBe(true);
+    expect(loadCalibration('arq')).toBeNull();
+    expect(isStoredCalibrationOutOfRange('arq')).toBe(true);
     save(3999.99);
-    expect(loadDollarAppCalibration()).toBeNull();
+    expect(loadCalibration('arq')).toBeNull();
   });
 
   it('accepts both limits', () => {
     for (const rate of [4000, 10_000]) {
       save(rate);
-      expect(loadDollarAppCalibration()?.rate).toBe(rate);
-      expect(isStoredCalibrationOutOfRange()).toBe(false);
+      expect(loadCalibration('arq')?.rate).toBe(rate);
+      expect(isStoredCalibrationOutOfRange('arq')).toBe(false);
     }
   });
 
   it('nothing stored, or malformed data, is not reported as out of range', () => {
-    expect(isStoredCalibrationOutOfRange()).toBe(false);
+    expect(isStoredCalibrationOutOfRange('arq')).toBe(false);
     localStorage.setItem('pyg_calc_effective_dollarapp', 'not json');
-    expect(isStoredCalibrationOutOfRange()).toBe(false);
+    expect(isStoredCalibrationOutOfRange('arq')).toBe(false);
   });
 
-  it('clearDollarAppCalibration removes only the calibration', () => {
+  it('clearCalibration removes only the calibration', () => {
     saveCalculatorData({ amount: 1 });
     save(6000);
-    clearDollarAppCalibration();
-    expect(loadDollarAppCalibration()).toBeNull();
+    clearCalibration('arq');
+    expect(loadCalibration('arq')).toBeNull();
     expect(loadCalculatorData()).not.toBeNull();
+  });
+
+  it('keeps each wallet apart', () => {
+    save(6000);
+    saveCalibration('wallbit', { rate: 6250, measuredAt: '2026-12-26', ventaAtCalibration: 6180 });
+    expect(loadCalibration('arq')?.rate).toBe(6000);
+    clearCalibration('arq');
+    expect(loadCalibration('wallbit')?.rate).toBe(6250);
+    clearStorage();
+    expect(loadCalibration('wallbit')).toBeNull();
   });
 });
 
@@ -128,12 +138,12 @@ describe('clearStorage', () => {
   it('removes all storage keys, including the DollarApp calibration', () => {
     saveCalculatorData({ amount: 1 });
     saveARSCache({ oficial: 1000, tarjeta: 1300, mep: null, cripto: null, custom: null });
-    saveEffectiveDollarAppRate({ rate: 6020.5, measuredAt: '2026-10-01' });
+    saveCalibration('arq', { rate: 6020.5, measuredAt: '2026-10-01' });
 
     clearStorage();
 
     expect(loadCalculatorData()).toBeNull();
     expect(loadARSCache()).toBeNull();
-    expect(loadDollarAppCalibration()).toBeNull();
+    expect(loadCalibration('arq')).toBeNull();
   });
 });
