@@ -16,6 +16,7 @@
   --safe-bottom: env(safe-area-inset-bottom);
   --safe-left: env(safe-area-inset-left);
   --safe-right: env(safe-area-inset-right);
+  --safe-side: max(var(--safe-left), var(--safe-right));
 }
 
 * {
@@ -34,7 +35,10 @@ body {
   background: var(--primary-blue);
   min-height: 100vh;
   min-height: 100dvh;
-  padding: max(var(--safe-top), 10px) max(var(--safe-left), 12px) max(var(--safe-bottom), 24px) max(var(--safe-right), 12px);
+  /* The larger side inset goes on both sides: with a cutout on one side only
+     (landscape, foldables) the page stays centered and clear of it. 12px is a
+     minimum, not added on top: on an iPhone Duo that extra width cut off prices. */
+  padding: max(var(--safe-top), 10px) max(var(--safe-side), 12px) max(var(--safe-bottom), 24px);
   color: var(--text-primary);
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
