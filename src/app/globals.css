@@ -1126,6 +1126,39 @@ label {
   border-radius: 8px;
 }
 
+.tourist-methods {
+  margin: 0 0 6px;
+  padding: 0;
+  border: none;
+}
+
+.tourist-methods legend {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.tourist-method {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.tourist-method input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  accent-color: var(--success);
+}
+
 .casa-cambio-section {
   font-family: inherit;
   border: 1.5px solid #e5e7eb;

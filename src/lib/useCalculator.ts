@@ -22,6 +22,7 @@ import { calculateConversions, hasValidInputs } from './calculator';
 import { formatNumber, parseNumber } from './format';
 import { isRateInRange } from './pygScraping';
 import { parseShopRate, readShopRate, saveShopRate } from './shopRate';
+import { readTouristChoices, saveTouristChoices, type TouristChoices } from './touristDiscount';
 
 const DEFAULT_ARS_RATES: ARSRates = {
   oficial: null,
@@ -46,6 +47,7 @@ export const useCalculator = () => {
   const [pygAmount, setPygAmount] = useState('');
   const [rateChaco, setRateChaco] = useState('');
   const [shopRate, setShopRateText] = useState('');
+  const [touristChoices, setTouristChoices] = useState<TouristChoices>({});
   const [selectedFee, setSelectedFee] = useState<number | 'custom'>(0);
   const [feeCustomValue, setFeeCustomValue] = useState('');
   const [selectedWallet, setSelectedWallet] = useState('arq');
@@ -78,6 +80,7 @@ export const useCalculator = () => {
     setDollarAppCalibration(loadDollarAppCalibration());
     setIsCalibrationIgnored(isStoredCalibrationOutOfRange());
     setShopRateText(readShopRate() ?? '');
+    setTouristChoices(readTouristChoices());
 
     const saved = loadCalculatorData();
     if (!saved) return;
@@ -222,6 +225,12 @@ export const useCalculator = () => {
     saveShopRate(text);
   };
 
+  const setTouristChoice = (methodId: string, hasDiscount: boolean) => {
+    const choices = { ...touristChoices, [methodId]: hasDiscount };
+    setTouristChoices(choices);
+    saveTouristChoices(choices);
+  };
+
   const toggleExpansion = (widget: string) => {
     setExpansions((prev) => ({ ...prev, [widget]: !prev[widget] }));
   };
@@ -243,6 +252,8 @@ export const useCalculator = () => {
     setRateChaco,
     shopRate,
     setShopRate,
+    touristChoices,
+    setTouristChoice,
     selectedFee,
     feeCustomValue,
     arsRates,

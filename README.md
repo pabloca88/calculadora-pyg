@@ -52,6 +52,7 @@ Production: https://calpyg.vercel.app (also https://calculadora-pyg.vercel.app) 
 | Sanity range 4,000–10,000 Gs for compra and venta, and venta > compra | A regex that drifts onto another currency or row returns plausible-looking numbers; a discarded value (null / HTTP 400) is safer than a wrong one. |
 | No international "market rate" | Shoppers pay the exchange-house rate; a market-rate fallback produced wrong USD amounts. With no rate the UI shows "-" plus a hint to retry or type the shop's rate. |
 | Pushed value is trusted for 3 h | Long enough to cover a missed run or two, short enough that stale data falls back to Maxi. |
+| Tourist discount (÷ 1,1) per payment method | Each shop decides which payments get it; the default is all but dollars at the shop's own rate, and each one can be changed. |
 | One "Tasa del local" field (12 h), range-checked | The user can type the rate the shop actually takes; it never replaces the reference rate unless there is none, and outside 4,000–10,000 it is rejected. |
 | Branding in `src/config/brand.ts` | The manifest and metadata are generated from it, so a sibling app (CalBra) only changes that file and `public/brand/`. |
 
