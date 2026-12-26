@@ -15,6 +15,12 @@ function measureSideStrip() {
   // Only iOS has `standalone`: true for an app opened from the Home Screen.
   if ((navigator as Navigator & { standalone?: boolean }).standalone !== true) return;
   const root = document.documentElement;
+  // Where the page was before a fold or a turn: iOS moves it down up to 82px on
+  // its own, at the same moment as the sizes, even from the very top.
+  let wasAtTop = true;
+  let isTurning = false;
+  let settledWidth = window.innerWidth;
+  let timers: number[] = [];
   const measure = () => {
     const missing = window.outerWidth - root.clientWidth;
     const strip = missing > 0 && missing <= 120 ? missing : 0;
@@ -28,18 +34,27 @@ function measureSideStrip() {
     const missingTop = window.outerHeight - window.innerHeight;
     root.style.setProperty('--strip-top', `${missingTop > 0 && missingTop <= 120 ? missingTop : 0}px`);
     // Folding can leave the page scrolled sideways, flush against the left edge,
-    // with nothing to scroll back to. Turning can leave it a few pixels up or 82
-    // down (negative scroll). (Zoomed in, the scroll is the user's.)
-    const top = window.scrollY < 20 ? 0 : window.scrollY;
+    // with nothing to scroll back to. Turning can leave it up to 82px away from
+    // where it was, in either direction. (Zoomed in, the scroll is the user's.)
+    const top = window.scrollY < 20 || (isTurning && wasAtTop) ? 0 : window.scrollY;
     if ((window.scrollX !== 0 || window.scrollY !== top) && window.visualViewport?.scale === 1) window.scrollTo(0, top);
   };
   // Folding and turning change the sizes, the angle and the scroll at different moments.
+  const settle = () => {
+    isTurning = false;
+    settledWidth = window.innerWidth;
+  };
   const measureUntilSettled = () => {
+    if (window.innerWidth !== settledWidth) isTurning = true;
+    timers.forEach((timer) => clearTimeout(timer));
     measure();
-    setTimeout(measure, 600);
-    setTimeout(measure, 1200);
+    timers = [window.setTimeout(measure, 600), window.setTimeout(() => { measure(); settle(); }, 1200)];
   };
   measureUntilSettled();
+  window.addEventListener('scroll', () => {
+    if (!isTurning && window.innerWidth === settledWidth) wasAtTop = window.scrollY < 20;
+  }, { passive: true });
+  window.addEventListener('touchmove', settle, { passive: true }); // the user is scrolling now
   window.addEventListener('resize', measureUntilSettled);
   window.addEventListener('orientationchange', measureUntilSettled);
 }

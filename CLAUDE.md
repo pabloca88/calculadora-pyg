@@ -201,6 +201,8 @@ cached in memory (30 min). The resolution and the scraping cache live in
 - Opened upright, the strip is on top (82px) and iOS blurs the page right below
   it, so the header starts 32px down. Turning back to landscape, iOS leaves the
   page scrolled to -72 (an empty band on top): the same script scrolls it back.
+  Turning it upright, iOS moves the page down (38px measured, 82 at most): if it
+  was at the top, the script returns it there, so the title isn't left blurred.
   `e2e/safe-area.spec.ts` covers each posture.
 
 ### Security headers (next.config.js)

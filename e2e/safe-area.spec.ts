@@ -232,3 +232,22 @@ test('in a browser tab a wider window (toolbars, side panels) moves nothing', as
   const box = (await page.locator('.calculator-body').boundingBox())!;
   expect(Math.abs(box.x - (867 - box.x - box.width))).toBeLessThanOrEqual(2);
 });
+
+for (const [where, start] of [['at the top', 0], ['further down', 150]] as const) {
+  test(`iPhone Duo, installed app: a page ${where} stays there after turning the phone`, async ({ page }) => {
+    await openOnDuo(page, DUO['open landscape']);
+    await page.evaluate((y) => window.scrollTo(0, y), start);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(start);
+    await page.waitForTimeout(1300); // the page has settled
+    // Measured in the iOS 27.2 simulator: iOS itself moves the page down 38px
+    // while it turns, at the same moment as the new size.
+    await page.evaluate(() => window.addEventListener('resize', () => {
+      window.scrollBy(0, 38);
+      Object.assign(window, { moved: window.scrollY });
+    }, { once: true, capture: true }));
+    await page.setViewportSize({ width: 669, height: 500 }); // short, so that there is room to scroll
+    await expect.poll(() => page.evaluate(() => (window as unknown as { moved?: number }).moved)).toBe(start + 38);
+    await page.waitForTimeout(1300);
+    expect(await page.evaluate(() => window.scrollY)).toBe(start === 0 ? 0 : start + 38);
+  });
+}
