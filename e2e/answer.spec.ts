@@ -53,7 +53,8 @@ for (const width of [382, 390, 669]) { // 382 and 669 px: the iPhone Duo's page,
       });
       const [hero, oficial, tarjeta] = card.values;
       expect(card.rights[1], 'AR$ amounts not aligned').toBe(card.rights[2]);
-      expect(card.digitSpread, 'digits of different widths').toBeLessThan(0.5);
+      // Up to 1px is rounding (Linux in CI); without tabular figures it is 4px or more.
+      expect(card.digitSpread, 'digits of different widths').toBeLessThan(2);
       expect(parseFloat(hero.fontSize) / parseFloat(oficial.fontSize)).toBeCloseTo(1.6, 2);
       expect(tarjeta).toEqual(oficial);
       card.symbols.forEach((symbol, i) => {
