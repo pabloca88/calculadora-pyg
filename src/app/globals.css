@@ -18,13 +18,17 @@
   --safe-left: env(safe-area-inset-left);
   --safe-right: env(safe-area-inset-right);
   /* Set by sideStrip.ts: a strip iOS keeps outside the page. */
+  --strip-top: 0px;
   --strip-left: 0px;
   --strip-right: 0px;
   /* In the installed app iOS also blurs the 31px below its status bar (measured
-     in the iOS 27.2 simulator). No status bar on top (browser tab, iPhone Duo),
-     no extra space. */
-  --top: max(calc(var(--safe-top) + min(var(--safe-top), 32px)), 10px);
+     in the iOS 27.2 simulator). No status bar on top (browser tab, closed
+     iPhone Duo), no extra space. */
+  --top: max(calc(var(--safe-top) + min(var(--safe-top), 32px)), min(var(--strip-top), 32px), 20px);
   --side: max(var(--safe-left), var(--safe-right), var(--strip-left), var(--strip-right), 12px);
+  --pad-left: calc(var(--side) - var(--strip-left));
+  --pad-right: calc(var(--side) - var(--strip-right));
+  --gap: 12px; /* between blocks inside the card */
 }
 
 * {
@@ -43,14 +47,24 @@ body {
   background: var(--primary-blue);
   min-height: 100vh;
   min-height: 100dvh;
-  /* The larger side inset goes on both sides: with a cutout on one side only
-     (landscape, foldables) the page stays centered and clear of it. 12px is a
-     minimum, not added on top: on an iPhone Duo that extra width cut off prices.
-     A strip already outside the page counts as margin on its own side. */
-  padding: var(--top) calc(var(--side) - var(--strip-right)) max(var(--safe-bottom), 24px) calc(var(--side) - var(--strip-left));
+  /* On a wide page the larger side inset goes on both sides: with a cutout on
+     one side only (landscape, foldables) the card stays centered in the window
+     and clear of it. A strip already outside the page counts as margin on its
+     own side. Narrow pages: see the media query below. */
+  padding: var(--top) var(--pad-right) max(var(--safe-bottom), 24px) var(--pad-left);
   color: var(--text-primary);
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Too narrow for the whole 480px card with an 84px inset on both sides (closed
+   iPhone Duo): mirroring the strip would only waste width, so the card fills the
+   page, clear of each side's own inset. */
+@media (max-width: 575px) {
+  :root {
+    --pad-left: max(var(--safe-left), 12px);
+    --pad-right: max(var(--safe-right), 12px);
+  }
 }
 
 .container {
@@ -60,7 +74,7 @@ body {
 
 .header {
   text-align: center;
-  margin-bottom: clamp(10px, 3vw, 14px);
+  margin-bottom: 14px;
   padding: 0 8px;
 }
 
@@ -104,11 +118,11 @@ body {
   height: 3px;
   background: linear-gradient(to right, var(--primary-red) 33%, white 33% 66%, var(--primary-blue) 66%);
   border-radius: 2px;
-  margin-bottom: 12px;
+  margin-bottom: var(--gap);
 }
 
 .section {
-  margin-bottom: 12px;
+  margin-bottom: var(--gap);
 }
 
 label {
@@ -160,7 +174,7 @@ label {
 .divider {
   height: 1px;
   background: var(--border);
-  margin: 12px 0;
+  margin: var(--gap) 0;
   opacity: 0.6;
 }
 
@@ -500,7 +514,7 @@ label {
 
 .results-compact {
   display: grid;
-  gap: 10px;
+  gap: var(--gap);
 }
 
 .result-mini {
@@ -828,10 +842,10 @@ label {
 
 /* ── Resultado automático PYG → USD (Fase 1) ── */
 .pyg-auto-section {
-  margin-bottom: 12px;
+  margin-bottom: var(--gap);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--gap);
 }
 
 /* The answer: one card with the dollars and what they are in pesos. */
@@ -864,6 +878,7 @@ label {
   color: #6b7280;
   font-weight: 600;
   flex-shrink: 0;
+  min-width: 2.75rem; /* as wide as "≈ AR$", so the three amounts line up */
 }
 
 .result-box-value {
@@ -1060,11 +1075,11 @@ label {
 }
 
 .wallets-section {
-  margin-top: 12px;
+  margin-top: var(--gap);
 }
 
 .more-options .ars-section {
-  margin-top: 12px;
+  margin-top: var(--gap);
 }
 
 .wallets-toggle {
@@ -1139,7 +1154,7 @@ label {
   border: 1.5px solid #e5e7eb;
   border-radius: 14px;
   overflow: hidden;
-  margin-top: 16px;
+  margin-top: var(--gap);
   background: white;
 }
 

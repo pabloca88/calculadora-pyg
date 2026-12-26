@@ -19,7 +19,8 @@ unless noted. Don't loosen one to make a change pass.
 | Tourist discount assumed by default | Off every time the app opens. |
 | Wallets the user doesn't have shown and compared | Only wallets marked "las tengo". |
 | Cash valued at the venta | Cash uses the compra. |
-| Layout shifted on the iPhone Duo (closed, open, landscape, after folding) | Centered in every posture (`e2e/safe-area.spec.ts`). |
+| Layout shifted on the iPhone Duo (closed, open, landscape, after folding) | Centered in every posture, except closed and upright, where the card fills the width next to the strip (`e2e/safe-area.spec.ts`). |
+| Closed iPhone Duo: the 84px strip mirrored on the left, leaving a narrow card | A margin never narrows the card: below 576px wide it is 12px on each side (`e2e/safe-area.spec.ts`). |
 | Title blurred by iOS under the status bar of the installed app | The header starts 32px below the status bar, when there is one on top (`e2e/safe-area.spec.ts`). |
 | Old rates labelled "en vivo", and calibration typos winning | "en vivo" is earned, and a calibration outside 4,000–10,000 is never used (`e2e/rate-states.spec.ts`). |
 
@@ -184,7 +185,12 @@ cached in memory (30 min). The resolution and the scraping cache live in
 - Opened from the Home Screen, iOS keeps an 84px strip on one side of the page and
   reports every safe-area inset as 0, so CSS alone centers the page off-center.
   `src/app/sideStrip.ts` measures the strip; `body` leaves the same margin on the
-  other side. `e2e/safe-area.spec.ts` covers each posture.
+  other side when the 480px card fits anyway. Closed and upright it doesn't: the
+  card fills the page (12px margins) and the header is centered over the card.
+- Opened upright, the strip is on top (82px) and iOS blurs the page right below
+  it, so the header starts 32px down. Turning back to landscape, iOS leaves the
+  page scrolled to -72 (an empty band on top): the same script scrolls it back.
+  `e2e/safe-area.spec.ts` covers each posture.
 
 ### Security headers (next.config.js)
 CSP (`script-src 'self' 'unsafe-inline'` because the App Router injects inline

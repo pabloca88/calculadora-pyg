@@ -31,7 +31,9 @@ const cutAmounts = (page: Page) => page.evaluate(() =>
 );
 
 for (const { width, height, left, right } of CASES) {
-  test(`${width}x${height}, insets left ${left} / right ${right}: centered and clear of the cutout`, async ({ page }) => {
+  // Too narrow for the whole card with the inset on both sides: it fills what is left.
+  const isNarrow = width < 480 + 2 * Math.max(left, right);
+  test(`${width}x${height}, insets left ${left} / right ${right}: ${isNarrow ? 'no wasted width' : 'centered'} and clear of the cutout`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, bottom: 0, left, right } });
@@ -55,11 +57,15 @@ for (const { width, height, left, right } of CASES) {
     for (const selector of ['.header', '.calculator-body', '.payment-card >> nth=0']) {
       const box = (await page.locator(selector).boundingBox())!;
       const rightMargin = width - (box.x + box.width);
-      expect(Math.abs(box.x - rightMargin), `${selector} off-center`).toBeLessThanOrEqual(2);
+      if (!isNarrow) expect(Math.abs(box.x - rightMargin), `${selector} off-center`).toBeLessThanOrEqual(2);
       expect(box.x, `${selector} under the left cutout`).toBeGreaterThanOrEqual(left);
       expect(rightMargin, `${selector} under the right cutout`).toBeGreaterThanOrEqual(right);
     }
-    // Equal side padding narrows the card: no price may run out of its box.
+    if (isNarrow) {
+      const card = (await page.locator('.calculator-body').boundingBox())!;
+      expect(card.width, 'wasted width').toBeCloseTo(width - Math.max(left, 12) - Math.max(right, 12), 0);
+    }
+    // No price may run out of its box.
     expect(await cutAmounts(page)).toEqual([]);
 
     const { scrollWidth, clientWidth } = await page.evaluate(() => document.documentElement);
@@ -84,85 +90,103 @@ test('390px, installed app: the title starts below the status bar and its blur',
 
 /**
  * The app opened from the Home Screen of an iPhone Duo: iOS keeps an 84px strip
- * outside the page and reports zero insets, so the page has to be centered in
- * the window, not in itself. Sizes and angles from the iOS 27.2 simulator, where
- * `screen` is always the closed one (466x678).
+ * outside the page and reports zero insets. Closed and upright the page is only
+ * 382px wide, so the card fills it, 12px from the edge and from the strip. In the
+ * other postures the whole card fits, centered in the window, not in the page.
+ * Opened upright the strip is on top. Sizes and angles from the iOS 27.2
+ * simulator, where `screen` is always the closed one (466x678).
  */
 const STRIP = 84;
 const DUO = {
-  closed: { window: 466, page: 382, height: 678, angle: 0, strip: 'right' },
-  'closed landscape, camera right': { window: 678, page: 594, height: 466, angle: 270, strip: 'right' },
-  'closed landscape, camera left': { window: 678, page: 594, height: 466, angle: 90, strip: 'left' },
-  'open portrait': { window: 669, page: 669, height: 869, angle: 0, strip: 'none' },
-  'open landscape': { window: 951, page: 867, height: 669, angle: 270, strip: 'right' },
-  'open landscape, turned the other way': { window: 951, page: 867, height: 669, angle: 90, strip: 'right' },
+  closed: { window: 466, page: 382, height: 678, angle: 0, strip: 'right', top: 0 },
+  'closed landscape, camera right': { window: 678, page: 594, height: 466, angle: 270, strip: 'right', top: 0 },
+  'closed landscape, camera left': { window: 678, page: 594, height: 466, angle: 90, strip: 'left', top: 0 },
+  'open portrait': { window: 669, page: 669, height: 869, angle: 0, strip: 'none', top: 82 },
+  'open landscape': { window: 951, page: 867, height: 669, angle: 270, strip: 'right', top: 0 },
+  'open landscape, turned the other way': { window: 951, page: 867, height: 669, angle: 90, strip: 'right', top: 0 },
 } as const;
 type Posture = (typeof DUO)[keyof typeof DUO];
 
 async function setPosture(page: Page, posture: Posture) {
-  await page.evaluate(({ window: outer, angle }) => Object.assign(window, { duo: { outer, angle } }), posture);
+  await page.evaluate(
+    ({ window: outer, angle, height, top }) => Object.assign(window, { duo: { outer, angle, outerHeight: height + top } }),
+    posture
+  );
   await page.setViewportSize({ width: posture.page, height: posture.height });
 }
 
 async function openOnDuo(page: Page, posture: Posture, standalone = true) {
-  await page.addInitScript(({ outer, angle, installed }) => {
-    const duo = { outer, angle };
+  await page.addInitScript(({ outer, angle, outerHeight, installed }) => {
+    const duo = { outer, angle, outerHeight };
     Object.assign(window, { duo });
     const current = () => (window as unknown as { duo: typeof duo }).duo;
     const define = (target: object, name: string, get: () => unknown) => Object.defineProperty(target, name, { get, configurable: true });
     define(navigator, 'standalone', () => installed);
     define(window, 'outerWidth', () => current().outer);
+    define(window, 'outerHeight', () => current().outerHeight);
     define(screen, 'width', () => 466);
     define(screen, 'height', () => 678);
     define(screen.orientation, 'angle', () => current().angle);
-  }, { outer: posture.window, angle: posture.angle, installed: standalone });
+  }, { outer: posture.window, angle: posture.angle, outerHeight: posture.height + posture.top, installed: standalone });
   await page.setViewportSize({ width: posture.page, height: posture.height });
   await page.goto('/');
   await waitForRates(page);
   await enterAmount(page, '5500000');
 }
 
-async function expectCenteredInWindow(page: Page, posture: Posture) {
-  const pageLeft = posture.strip === 'left' ? STRIP : 0;
+/** Closed: the card fills the page, with the header over it. Otherwise: centered in the window. */
+async function expectWellPlaced(page: Page, posture: Posture) {
+  const isClosed = posture === DUO.closed;
+  const pageLeft = posture.strip === 'left' && !isClosed ? STRIP : 0;
+  const area = isClosed ? posture.page : posture.window;
   for (const selector of ['.header', '.calculator-body', '.payment-card >> nth=0']) {
     await expect(async () => {
       const box = (await page.locator(selector).boundingBox())!;
       const left = pageLeft + box.x;
-      const right = posture.window - left - box.width;
+      const right = area - left - box.width;
       expect(Math.abs(left - right), `${selector} off-center`).toBeLessThanOrEqual(2);
       expect(left, `${selector} too close to the edge`).toBeGreaterThanOrEqual(12);
       expect(box.x, `${selector} outside the page`).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width, `${selector} outside the page`).toBeLessThanOrEqual(posture.page);
     }).toPass({ timeout: 5000 });
   }
+  const card = (await page.locator('.calculator-body').boundingBox())!;
+  expect(card.width, 'wasted width').toBe(Math.min(480, posture.page - 24));
   expect(await cutAmounts(page)).toEqual([]);
   const { scrollWidth, clientWidth } = await page.evaluate(() => document.documentElement);
   expect(scrollWidth).toBe(clientWidth);
 }
 
 for (const [name, posture] of Object.entries(DUO)) {
-  test(`iPhone Duo, installed app, ${name}: centered in the window`, async ({ page }) => {
+  test(`iPhone Duo, installed app, ${name}: ${posture === DUO.closed ? 'the card uses the width next to the strip' : 'centered in the window'}`, async ({ page }) => {
     await openOnDuo(page, posture);
-    await expectCenteredInWindow(page, posture);
+    await expectWellPlaced(page, posture);
   });
 }
 
-test('iPhone Duo, installed app, closed: the title is clear of the status bar, which sits in the side strip', async ({ page }) => {
+test('iPhone Duo, installed app, closed: the title has room on top, without wasting it', async ({ page }) => {
   await openOnDuo(page, DUO.closed);
   for (const selector of ['.header-logo', 'h1', '.header-subtitle']) {
     const box = (await page.locator(selector).boundingBox())!;
     expect(box.x + box.width, `${selector} under the strip`).toBeLessThanOrEqual(DUO.closed.window - STRIP);
-    expect(box.y, `${selector} against the top edge`).toBeGreaterThanOrEqual(10);
+    expect(box.y, `${selector} too close to the top edge`).toBeGreaterThanOrEqual(18);
   }
-  // Nothing on top to clear: the price must not start lower than needed.
-  expect((await page.locator('.header').boundingBox())!.y).toBeLessThanOrEqual(12);
+  // The status bar is in the side strip: the price must not start lower than needed.
+  expect((await page.locator('.header').boundingBox())!.y).toBeLessThanOrEqual(24);
 });
 
-test('iPhone Duo, installed app: stays centered while it is opened, turned and closed', async ({ page }) => {
+test('iPhone Duo, installed app, open portrait: the title starts below the blur under the status bar', async ({ page }) => {
+  await openOnDuo(page, DUO['open portrait']);
+  for (const selector of ['.header-logo', 'h1']) {
+    expect((await page.locator(selector).boundingBox())!.y, `${selector} is blurred`).toBeGreaterThanOrEqual(31);
+  }
+});
+
+test('iPhone Duo, installed app: stays well placed while it is opened, turned and closed', async ({ page }) => {
   await openOnDuo(page, DUO.closed);
   for (const name of ['open portrait', 'open landscape', 'closed landscape, camera left', 'closed'] as const) {
     await setPosture(page, DUO[name]);
-    await expectCenteredInWindow(page, DUO[name]);
+    await expectWellPlaced(page, DUO[name]);
   }
 });
 
@@ -177,6 +201,30 @@ test('iPhone Duo, installed app: folding leaves no sideways scroll behind', asyn
   });
   await setPosture(page, DUO.closed);
   await expect.poll(() => page.evaluate(() => window.scrollX)).toBe(0);
+});
+
+test('iPhone Duo, installed app: turning back to landscape leaves no empty band on top', async ({ page }) => {
+  await openOnDuo(page, DUO['open portrait']);
+  // Measured in the iOS 27.2 simulator: scrolled to -72. Chromium can't, so it is simulated.
+  await page.evaluate(() => {
+    let top = -72;
+    Object.defineProperty(window, 'scrollY', { get: () => top });
+    window.scrollTo = ((_: number, y: number) => { top = y; }) as typeof window.scrollTo;
+  });
+  await setPosture(page, DUO['open landscape']);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect.poll(async () => Math.round((await page.locator('.header').boundingBox())!.y)).toBe(20);
+});
+
+test('the blocks of the card are evenly spaced', async ({ page }) => {
+  await openOnDuo(page, DUO.closed);
+  const gaps = await page.evaluate(() => {
+    const blocks = ['.input-wrapper', '.answer', '.divider', '.payment-card', '.payment-card ~ .payment-card', '.wallets-section', '.wallets-section ~ .wallets-section']
+      .map((selector) => document.querySelector(selector)!.getBoundingClientRect());
+    return blocks.slice(1).map((box, i) => Math.round(box.top - blocks[i].bottom));
+  });
+  // Between the divider and the first card there is a title.
+  expect(gaps.filter((_, i) => i !== 2)).toEqual([12, 12, 12, 12, 12]);
 });
 
 test('in a browser tab a wider window (toolbars, side panels) moves nothing', async ({ page }) => {

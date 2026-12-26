@@ -2,7 +2,7 @@ import { test, expect, enterAmount, haveWallets, openMoreOptions, waitForRates, 
 
 /** The answer at the top, and what was moved out of its way. */
 
-for (const width of [322, 390, 480]) { // 322 px: the closed Duo's 298 px card
+for (const width of [322, 390, 480]) {
   test(`the answer never breaks or cuts an amount, and its text is at least 12px (${width}px)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/');
@@ -22,21 +22,24 @@ for (const width of [322, 390, 480]) { // 322 px: the closed Duo's 298 px card
   });
 }
 
-test('closed iPhone Duo (298px card): each label shares the row with its amount', async ({ page }) => {
-  await page.setViewportSize({ width: 382, height: 678 });
-  await page.goto('/');
-  await waitForRates(page);
-  await enterAmount(page, '550000');
-  await page.addStyleTag({ content: ':root { --strip-right: 84px }' });
-  expect((await page.locator('.calculator-body').boundingBox())!.width).toBe(298);
-  for (const row of await page.locator('.answer .result-box').all()) {
-    const amount = (await row.locator('.result-box-value').boundingBox())!;
-    const label = (await row.locator('.result-box-label').boundingBox())!;
-    expect(label.y).toBeLessThan(amount.y + amount.height);
-    // Room to spare: Safari draws the text a little wider than Chromium.
-    expect(label.x - (amount.x + amount.width)).toBeGreaterThanOrEqual(14);
-  }
-});
+for (const width of [382, 390]) { // 382 px: the closed Duo's page
+  test(`${width}px: each label shares the row with its amount, and the amounts line up`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 678 });
+    await page.goto('/');
+    await waitForRates(page);
+    await enterAmount(page, '550000');
+    const starts = new Set<number>();
+    for (const row of await page.locator('.answer .result-box').all()) {
+      const amount = (await row.locator('.result-box-value').boundingBox())!;
+      const label = (await row.locator('.result-box-label').boundingBox())!;
+      starts.add(amount.x);
+      expect(label.y).toBeLessThan(amount.y + amount.height);
+      // Room to spare: Safari draws the text a little wider than Chromium.
+      expect(label.x - (amount.x + amount.width)).toBeGreaterThanOrEqual(14);
+    }
+    expect([...starts], 'the amounts start at different places').toHaveLength(1);
+  });
+}
 
 test('AR$ rates missing: the dollars stay, and nothing is called cheapest', async ({ page }) => {
   await page.route('https://dolarapi.com/**', (route) => route.abort('internetdisconnected'));
