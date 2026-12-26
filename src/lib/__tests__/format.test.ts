@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseNumber, parseDecimal, formatNumber, formatDecimal, formatCurrency, formatARSRate, parseARSRate, validateARSRate, formatPYG, formatHouseUpdatedAt } from '../format';
+import { parseNumber, parseDecimal, formatNumber, formatDecimal, formatCurrency, formatARSRate, parseARSRate, validateARSRate, formatPYG, formatHouseUpdatedAt, formatParaguayTime } from '../format';
 
 describe('parseNumber', () => {
   it('returns 0 for empty string', () => {
@@ -253,5 +253,14 @@ describe('calibration USD input', () => {
 
   it('documents the old bug: parseDecimal alone misreads "16.69"', () => {
     expect(parseDecimal('16.69')).toBe(1669);
+  });
+});
+
+describe('formatParaguayTime', () => {
+  it('formats an instant as DD/MM HH:MM in Paraguay time, not the phone\'s', () => {
+    expect(formatParaguayTime(Date.parse('2026-12-17T15:05:00Z'))).toBe('17/12 12:05');
+    // 02:30 UTC is still the previous evening in Paraguay
+    expect(formatParaguayTime(Date.parse('2026-12-18T02:30:00Z'))).toBe('17/12 23:30');
+    expect(formatParaguayTime(Date.parse('2026-12-18T03:00:00Z'))).toBe('18/12 00:00');
   });
 });

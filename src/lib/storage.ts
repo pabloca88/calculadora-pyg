@@ -54,21 +54,22 @@ export const saveARSCache = (rates: ARSRates): void => {
 };
 
 /**
- * Carga tasas ARS desde caché
+ * ARS cache with the time it was saved, so a stale rate can show its date.
  */
-export const loadARSCache = (): ARSRates | null => {
+export const loadARSCacheEntry = (): CachedARSData | null => {
   try {
     const cached = localStorage.getItem(STORAGE_KEY_ARS);
-    if (cached) {
-      const data: CachedARSData = JSON.parse(cached);
-      return data.rates;
-    }
-    return null;
+    return cached ? JSON.parse(cached) : null;
   } catch (e) {
     console.error('Error loading ARS cache:', e);
     return null;
   }
 };
+
+/**
+ * Carga tasas ARS desde caché
+ */
+export const loadARSCache = (): ARSRates | null => loadARSCacheEntry()?.rates ?? null;
 
 /**
  * Saves the user-calibrated effective DollarApp rate.

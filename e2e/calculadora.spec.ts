@@ -13,7 +13,7 @@ async function enterAmount(page: Page, amount: string) {
 // de PYG/USD local) se piden a APIs externas al montar la página. Varios
 // tests dependen de que esos fetches ya hayan resuelto antes de leer resultados.
 async function waitForArsLoaded(page: Page) {
-  await expect(page.locator('.ars-status')).toHaveText('LIVE', { timeout: 15000 });
+  await expect(page.locator('.ars-status')).toHaveText('en vivo', { timeout: 15000 });
 }
 
 async function waitForEfectivoRateReady(page: Page) {
@@ -63,8 +63,8 @@ test('T02 - El input de guaraníes está visible y acepta números', async ({ pa
 
 test('T03 - Las tasas ARS cargan y muestran valores reales (no ceros)', async ({ page }) => {
   await page.goto('/');
-  // Wait for LIVE badge to appear
-  await expect(page.locator('.ars-status')).toHaveText('LIVE', { timeout: 15000 });
+  // Wait for the "en vivo" badge to appear
+  await expect(page.locator('.ars-status')).toHaveText('en vivo', { timeout: 15000 });
   // Oficial rate (primer item compacto) debe ser un número real > 1000
   const oficial = page.locator('.ars-rate-compact-value').first();
   await expect(oficial).toBeVisible();
@@ -76,8 +76,8 @@ test('T03 - Las tasas ARS cargan y muestran valores reales (no ceros)', async ({
 test('T04 - El indicador de estado muestra "en vivo" o "🔄 Actualizar"', async ({ page }) => {
   await page.goto('/');
   await page.waitForTimeout(5000);
-  // Acotado a .pyg-auto-section: "en vivo" también aparece en el footer
-  // ("Tasas ARS en vivo desde DolarApi.com"), que no es el indicador de estado.
+  // Acotado a .pyg-auto-section: "en vivo" también aparece en el estado de las
+  // tasas ARS, que no es este indicador.
   const statusArea = page.locator('.pyg-auto-section');
   const hasLive = await statusArea.locator('text=en vivo').isVisible();
   const hasCache = await statusArea.locator('text=Actualizar').isVisible();

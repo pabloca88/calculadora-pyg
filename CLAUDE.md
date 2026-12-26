@@ -93,6 +93,11 @@ cached in memory (30 min). The resolution and the scraping cache live in
   with "· recalibrá" + the hint and doesn't compete.
 - **No market rate** (never fall back to exchangerate-api or similar). No rate → "-",
   plus a visible hint to retry or type the rate manually.
+- **"en vivo" is earned (decided 26/12/2026):** only a rate fetched successfully
+  in this session under 45 min ago (`LIVE_MAX_AGE_MS`, `src/lib/rates.ts`).
+  Otherwise the number stays but is dated: "🟡 sin conexión · tasa del DD/MM
+  HH:MM" (Paraguay time). A typed venta says "tasa manual". The service worker
+  must not cache dolarapi.com: it would pass an old rate off as fresh.
 - Sanity everywhere (parsers and push): compra and venta in **4,000–10,000** and
   venta > compra; otherwise discarded (null / 400).
 - Neutral UI: the main card never names Chaco/Maxi and never says "compra":

@@ -1,11 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ARSRates, Conversion, EffectiveRate } from './types';
 import {
   loadCalculatorData,
   saveCalculatorData,
-  loadARSCache,
   loadDollarAppCalibration,
   saveEffectiveDollarAppRate,
 } from './storage';
@@ -13,7 +12,9 @@ import {
   fetchARSRates,
   getARSStatus,
   fetchPygExchangeHouseRates,
+  isRateLive,
   type PygExchangeHouseRates,
+  type RateFreshness,
 } from './rates';
 import { calculateConversions, hasValidInputs } from './calculator';
 import { parseNumber } from './format';
@@ -30,7 +31,12 @@ const DEFAULT_HOUSE_RATES: PygExchangeHouseRates = {
   rate: { compra: null, venta: null, updatedAt: null, source: 'none' },
   houseSource: 'none',
   cachedAt: '',
+  fetchedAt: null,
+  fromCache: false,
 };
+
+/** Coming back to the app refreshes the rates if the last try is older than this. */
+const FOREGROUND_REFRESH_AFTER_MS = 5 * 60 * 1000;
 
 export const useCalculator = () => {
   const [pygAmount, setPygAmount] = useState('');
@@ -41,6 +47,7 @@ export const useCalculator = () => {
   const [selectedWallet, setSelectedWallet] = useState('arq');
   const [selectedExchange, setSelectedExchange] = useState<'chaco' | 'custom'>('chaco');
   const [arsRates, setArsRates] = useState<ARSRates>(DEFAULT_ARS_RATES);
+  const [arsFreshness, setArsFreshness] = useState<RateFreshness>({ fetchedAt: null, fromCache: false });
   const [arsStatus, setArsStatus] = useState('Cargando...');
   const [isArsLoading, setIsArsLoading] = useState(true);
   const [pygHouseRates, setPygHouseRates] = useState<PygExchangeHouseRates>(DEFAULT_HOUSE_RATES);
@@ -53,6 +60,10 @@ export const useCalculator = () => {
   const [results, setResults] = useState<Conversion[]>([]);
   const [showEmptyState, setShowEmptyState] = useState(true);
   const [isError, setIsError] = useState(false);
+  // Ticks every minute so an open page stops saying "en vivo" once a rate ages.
+  const [now, setNow] = useState(() => Date.now());
+  const lastRefreshRef = useRef(0);
+  const houseIsLiveRef = useRef(false);
 
   const loadSavedData = useCallback(() => {
     const saved = loadCalculatorData();
@@ -76,10 +87,13 @@ export const useCalculator = () => {
     setDollarAppCalibration(loadDollarAppCalibration());
   }, []);
 
-  const fetchHouseRates = useCallback(async (force = false) => {
+  // Always asks the network: a saved copy is only a dated fallback.
+  const fetchHouseRates = useCallback(async () => {
     setIsHouseRatesLoading(true);
-    const data = await fetchPygExchangeHouseRates(force);
+    const data = await fetchPygExchangeHouseRates(true);
+    houseIsLiveRef.current = isRateLive(data);
     setPygHouseRates(data);
+    setNow(Date.now());
     setIsHouseRatesLoading(false);
   }, []);
 
@@ -101,14 +115,11 @@ export const useCalculator = () => {
     setIsError(false);
     setArsStatus('Cargando...');
 
-    let data = await fetchARSRates();
-    if (!data.tarjeta && !data.oficial) {
-      const cached = loadARSCache();
-      if (cached) data = cached;
-    }
-
+    const { fetchedAt, fromCache, ...data } = await fetchARSRates();
     const error = !data.tarjeta && !data.oficial;
     setArsRates(data);
+    setArsFreshness({ fetchedAt, fromCache });
+    setNow(Date.now());
     setIsError(error);
     setIsArsLoading(false);
     setArsStatus(getARSStatus(false, error));
@@ -136,18 +147,44 @@ export const useCalculator = () => {
     });
   }, [pygAmount, rateChaco, rateCustom, arsRates, selectedFee, feeCustomValue, selectedWallet, selectedExchange]);
 
-  useEffect(() => {
-    loadSavedData();
+  const refreshAll = useCallback(() => {
+    lastRefreshRef.current = Date.now();
     fetchRates();
-    const interval = setInterval(fetchRates, 5 * 60 * 1000);
-    return () => clearInterval(interval);
-  }, [loadSavedData, fetchRates]);
+    fetchHouseRates();
+  }, [fetchRates, fetchHouseRates]);
 
   useEffect(() => {
-    fetchHouseRates();
-    const interval = setInterval(() => fetchHouseRates(), 30 * 60 * 1000);
-    return () => clearInterval(interval);
-  }, [fetchHouseRates]);
+    loadSavedData();
+    refreshAll();
+    const arsInterval = setInterval(() => {
+      fetchRates();
+      // A failed guaraní fetch shouldn't wait for its own 30-min turn.
+      if (!houseIsLiveRef.current) fetchHouseRates();
+    }, 5 * 60 * 1000);
+    const houseInterval = setInterval(fetchHouseRates, 30 * 60 * 1000);
+    return () => {
+      clearInterval(arsInterval);
+      clearInterval(houseInterval);
+    };
+  }, [loadSavedData, refreshAll, fetchRates, fetchHouseRates]);
+
+  // Phones freeze timers in the background: re-check the age (and refresh) when
+  // the app comes back to the front or the connection returns.
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 60 * 1000);
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      setNow(Date.now());
+      if (Date.now() - lastRefreshRef.current > FOREGROUND_REFRESH_AFTER_MS) refreshAll();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', refreshAll);
+    return () => {
+      clearInterval(tick);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', refreshAll);
+    };
+  }, [refreshAll]);
 
   useEffect(() => {
     calculate();
@@ -179,7 +216,10 @@ export const useCalculator = () => {
     arsRates,
     arsStatus,
     isArsLoading,
+    arsIsLive: isRateLive(arsFreshness, now),
+    arsFetchedAt: arsFreshness.fetchedAt,
     pygHouseRates,
+    pygIsLive: isRateLive(pygHouseRates, now),
     isHouseRatesLoading,
     fetchHouseRates,
     dollarAppCalibration,

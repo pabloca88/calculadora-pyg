@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { brand } from '@/config/brand';
 import { useCalculator } from '@/lib/useCalculator';
-import { formatNumber, formatCurrency, parseNumber, formatARSRate, parseARSRate, formatHouseUpdatedAt } from '@/lib/format';
+import { formatNumber, formatCurrency, parseNumber, formatARSRate, parseARSRate, formatHouseUpdatedAt, formatParaguayTime } from '@/lib/format';
 import {
   PAYMENT_METHODS_AR,
   MERCADO_PAGO_METHOD,
@@ -34,7 +34,10 @@ export default function Page() {
     arsStatus,
     isArsLoading,
     isError,
+    arsIsLive,
+    arsFetchedAt,
     pygHouseRates,
+    pygIsLive,
     isHouseRatesLoading,
     fetchHouseRates,
     dollarAppCalibration,
@@ -51,7 +54,7 @@ export default function Page() {
 
   const handleRefreshHouseRate = async () => {
     setIsRefreshingHouse(true);
-    await fetchHouseRates(true);
+    await fetchHouseRates();
     setIsRefreshingHouse(false);
   };
 
@@ -164,6 +167,12 @@ export default function Page() {
   // el detalle de Chaco/Maxi queda solo dentro de "Ver cotizaciones".
   const houseUpdatedAt = formatHouseUpdatedAt(pygHouseRates.rate.updatedAt);
 
+  // Dates for rates that aren't live: the house's own time when it sent one,
+  // else when the app saved the rate (always Paraguay time).
+  const pygRateDate = houseUpdatedAt ?? (pygHouseRates.fetchedAt ? formatParaguayTime(pygHouseRates.fetchedAt) : null);
+  const arsStaleDate =
+    !arsIsLive && arsFetchedAt && (arsRates.oficial || arsRates.tarjeta) ? formatParaguayTime(arsFetchedAt) : null;
+
   const renderEfectivoUsdRates = () => {
     if (!referenceVenta) {
       return (
@@ -222,10 +231,17 @@ export default function Page() {
             </div>
             {isRefreshingHouse ? (
               <span className="result-box-label">⏳ actualizando...</span>
+            ) : referenceVenta && chacoManualOverride ? (
+              <span className="result-box-label">✏️ tasa manual</span>
+            ) : referenceVenta && pygIsLive ? (
+              <span className="result-box-label">🟢 en vivo</span>
+            ) : referenceVenta ? (
+              <span className="result-box-label result-box-label--stale">
+                {isHouseRatesLoading ? '⏳ actualizando' : '🟡 sin conexión'}
+                {pygRateDate && <> · <span className="rate-date">tasa del {pygRateDate}</span></>}
+              </span>
             ) : isHouseRatesLoading ? (
               <span className="result-box-label">⏳ cargando...</span>
-            ) : referenceVenta ? (
-              <span className="result-box-label">🟢 en vivo</span>
             ) : manualVentaOutOfRange ? (
               <span className="result-box-label">⚠️ revisá la venta</span>
             ) : (
@@ -258,7 +274,9 @@ export default function Page() {
               <span className="result-box-symbol">AR$</span>
               <span className="result-box-value">{formatCurrency(oficialARS)}</span>
             </div>
-            <span className="result-box-label">Dólar Oficial</span>
+            <span className={`result-box-label ${arsStaleDate ? 'result-box-label--stale' : ''}`}>
+              Dólar Oficial{arsStaleDate && <> <span className="rate-date">🟡 del {arsStaleDate}</span></>}
+            </span>
           </div>
 
           <div className="result-box">
@@ -266,7 +284,9 @@ export default function Page() {
               <span className="result-box-symbol">AR$</span>
               <span className="result-box-value">{formatCurrency(tarjetaARS)}</span>
             </div>
-            <span className="result-box-label">Tarjeta +30%</span>
+            <span className={`result-box-label ${arsStaleDate ? 'result-box-label--stale' : ''}`}>
+              Tarjeta +30%{arsStaleDate && <> <span className="rate-date">🟡 del {arsStaleDate}</span></>}
+            </span>
           </div>
 
           <button
@@ -307,7 +327,11 @@ export default function Page() {
         <div className="ars-section">
           <div className="ars-header">
             <span className="ars-title">Tasas USD → ARS</span>
-            <span className={`ars-status ${isArsLoading ? 'loading' : isError ? 'error' : ''}`}>{arsStatus}</span>
+            <span className={`ars-status ${isArsLoading ? 'loading' : isError ? 'error' : arsStaleDate ? 'stale' : ''}`}>
+              {!isArsLoading && arsStaleDate
+                ? <>🟡 sin conexión · <span className="rate-date">tasa del {arsStaleDate}</span></>
+                : arsStatus}
+            </span>
           </div>
 
           <div className="wallet-selector-wrapper">
@@ -596,7 +620,7 @@ export default function Page() {
         </div>
       </div>
 
-      <div className="footer">Tasas ARS en vivo desde DolarApi.com</div>
+      <div className="footer">Tasas ARS: DolarApi.com</div>
     </div>
   );
 }

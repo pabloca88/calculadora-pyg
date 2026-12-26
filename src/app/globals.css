@@ -314,6 +314,19 @@ label {
   background: #ef4444;
 }
 
+.ars-status.stale {
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.75rem;
+  text-transform: none;
+  text-align: right;
+  max-width: 10rem;
+}
+
+.rate-date {
+  white-space: nowrap;
+}
+
 .ars-rates {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -850,7 +863,8 @@ label {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap; /* a label that doesn't fit drops below; the amount is never cut */
+  gap: 2px 8px;
   pointer-events: none;
 }
 
@@ -887,6 +901,15 @@ label {
   font-weight: 600;
   text-align: right;
   flex-shrink: 0;
+}
+
+/* Dated label of a rate that isn't live. */
+.result-box-label--stale {
+  max-width: 7.5rem;
+  margin-left: auto;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  color: #92400e;
 }
 
 .pyg-refresh-fallback {

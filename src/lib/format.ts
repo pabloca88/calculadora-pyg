@@ -120,3 +120,17 @@ export const formatHouseUpdatedAt = (updatedAt: string | null | undefined): stri
   const match = updatedAt?.match(/^(\d{1,2}\/\d{1,2})\/\d{4}\s+(\d{1,2}:\d{2})/);
   return match ? `${match[1]} ${match[2]}` : null;
 };
+
+/** Instant (ms) → "DD/MM HH:MM" in Paraguay time, for rates that only have a save time. */
+export const formatParaguayTime = (timestamp: number): string => {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'America/Asuncion',
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(timestamp);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return `${get('day')}/${get('month')} ${get('hour')}:${get('minute')}`;
+};

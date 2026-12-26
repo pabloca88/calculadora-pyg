@@ -11,18 +11,9 @@ const withPWA = require('next-pwa')({
     document: '/offline.html'
   },
   runtimeCaching: [
-    {
-      urlPattern: /^https:\/\/dolarapi\.com\/.*/i,
-      handler: 'NetworkFirst',
-      options: {
-        cacheName: 'ars-rates',
-        networkTimeoutSeconds: 5,
-        expiration: {
-          maxEntries: 10,
-          maxAgeSeconds: 3600 // 1 hour
-        }
-      }
-    },
+    // dolarapi.com is deliberately not cached here: the service worker would
+    // hand the app an old rate as if it had just been fetched. The app keeps
+    // its own dated copy in localStorage for offline use.
     {
       urlPattern: /^https:\/\/.*\.(png|jpg|jpeg|svg|gif|webp)$/i,
       handler: 'CacheFirst',

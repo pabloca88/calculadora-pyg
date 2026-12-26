@@ -58,7 +58,7 @@ test.describe('error states', () => {
 
     await expect(page.locator('.result-box').first().locator('.result-box-value')).toHaveText('96,49', { timeout: 15000 });
     await expect(page.locator('.rate-missing-hint')).toHaveCount(0);
-    await expect(page.locator('.ars-status')).not.toHaveText('LIVE', { timeout: 15000 });
+    await expect(page.locator('.ars-status')).toHaveText('Error', { timeout: 15000 });
     await expectNoBrokenNumbers(page);
   });
 });

@@ -1,15 +1,42 @@
 import type { ARSRates, DolarAPIResponse, ExchangeHouseRate } from './types';
-import { saveARSCache, loadARSCache } from './storage';
+import { saveARSCache, loadARSCacheEntry } from './storage';
 
 const DOLAR_API_URL = 'https://dolarapi.com/v1/dolares';
+
+/** When a rate was really fetched, and whether it had to come from localStorage. */
+export interface RateFreshness {
+  fetchedAt: number | null;
+  fromCache: boolean;
+}
+
+/**
+ * "en vivo" is only true for a rate fetched successfully in this session less
+ * than 45 min ago (the guaraní rate refreshes every 30 min). Anything else is
+ * shown with its date.
+ */
+export const LIVE_MAX_AGE_MS = 45 * 60 * 1000;
+
+export const isRateLive = ({ fetchedAt, fromCache }: RateFreshness, now = Date.now()): boolean =>
+  !fromCache && fetchedAt !== null && now - fetchedAt < LIVE_MAX_AGE_MS;
+
+/**
+ * no-store: a copy from the browser's HTTP cache would look freshly fetched.
+ * The timeout keeps a weak signal from showing "cargando" forever instead of
+ * the dated saved rate (AbortSignal.timeout is missing before iOS 16).
+ */
+const FETCH_TIMEOUT_MS = 10_000;
+const freshRequest = (): RequestInit => ({
+  cache: 'no-store',
+  signal: AbortSignal.timeout?.(FETCH_TIMEOUT_MS),
+});
 
 /**
  * Fetch de tasas ARS desde DolarAPI con fallback a caché
  */
-export const fetchARSRates = async (): Promise<ARSRates> => {
+export const fetchARSRates = async (): Promise<ARSRates & RateFreshness> => {
   try {
-    const response = await fetch(DOLAR_API_URL);
-    
+    const response = await fetch(DOLAR_API_URL, freshRequest());
+
     if (!response.ok) {
       throw new Error(`API error: ${response.status}`);
     }
@@ -32,15 +59,15 @@ export const fetchARSRates = async (): Promise<ARSRates> => {
     // Guarda en caché para fallback offline
     saveARSCache(rates);
 
-    return rates;
+    return { ...rates, fetchedAt: Date.now(), fromCache: false };
   } catch (error) {
     console.error('Error fetching ARS rates:', error);
 
     // Intenta cargar desde caché en caso de error
-    const cached = loadARSCache();
+    const cached = loadARSCacheEntry();
     if (cached) {
       console.log('Using cached ARS rates due to fetch error');
-      return cached;
+      return { ...cached.rates, fetchedAt: cached.timestamp, fromCache: true };
     }
 
     // Retorna rates vacías si no hay caché
@@ -50,6 +77,8 @@ export const fetchARSRates = async (): Promise<ARSRates> => {
       mep: null,
       cripto: null,
       custom: null,
+      fetchedAt: null,
+      fromCache: false,
     };
   }
 };
@@ -60,12 +89,12 @@ export const fetchARSRates = async (): Promise<ARSRates> => {
 export const getARSStatus = (isLoading: boolean, error: boolean): string => {
   if (isLoading) return 'Cargando...';
   if (error) return 'Error';
-  return 'LIVE';
+  return 'en vivo';
 };
 
 export type HouseSource = 'chaco' | 'maxi' | 'none';
 
-export interface PygExchangeHouseRates {
+export interface PygExchangeHouseRates extends RateFreshness {
   rate: ExchangeHouseRate;
   houseSource: HouseSource;
   chacoError?: string;
@@ -88,6 +117,8 @@ const NONE_RATES: PygExchangeHouseRates = {
   rate: { compra: null, venta: null, updatedAt: null, source: 'none' },
   houseSource: 'none',
   cachedAt: '',
+  fetchedAt: null,
+  fromCache: false,
 };
 
 /**
@@ -101,7 +132,9 @@ export const fetchPygExchangeHouseRates = async (force = false): Promise<PygExch
     if (cached) {
       try {
         const { data, timestamp }: PygHouseRatesCache = JSON.parse(cached);
-        if (Date.now() - timestamp < PYG_HOUSE_CACHE_TTL) return data;
+        if (Date.now() - timestamp < PYG_HOUSE_CACHE_TTL) {
+          return { ...data, fetchedAt: timestamp, fromCache: true };
+        }
       } catch {
         // sigue al fetch
       }
@@ -109,7 +142,7 @@ export const fetchPygExchangeHouseRates = async (force = false): Promise<PygExch
   }
 
   try {
-    const response = await fetch('/api/pyg-rates');
+    const response = await fetch('/api/pyg-rates', freshRequest());
     if (!response.ok) {
       throw new Error(`API error: ${response.status}`);
     }
@@ -120,6 +153,8 @@ export const fetchPygExchangeHouseRates = async (force = false): Promise<PygExch
       houseSource: json.source,
       chacoError: json.chacoError,
       cachedAt: json.cachedAt,
+      fetchedAt: Date.now(),
+      fromCache: false,
     };
 
     if (typeof window !== 'undefined') {
@@ -135,8 +170,8 @@ export const fetchPygExchangeHouseRates = async (force = false): Promise<PygExch
       const cached = localStorage.getItem(PYG_HOUSE_CACHE_KEY);
       if (cached) {
         try {
-          const { data }: PygHouseRatesCache = JSON.parse(cached);
-          return data;
+          const { data, timestamp }: PygHouseRatesCache = JSON.parse(cached);
+          return { ...data, fetchedAt: timestamp, fromCache: true };
         } catch {
           // sigue al fallback final
         }
