@@ -35,6 +35,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   themeColor: brand.themeColor,
+  colorScheme: 'only light', // whatever the phone's dark mode says
   viewportFit: 'cover',
 };
 

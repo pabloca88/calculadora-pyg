@@ -76,6 +76,7 @@ export default function Page() {
   };
 
   const [showWallets, setShowWallets] = useState(false);
+  const [showMoreOptions, setShowMoreOptions] = useState(false);
   // The wallet whose "Registrar operación real" form is open.
   const [calibForm, setCalibForm] = useState<CalibratedWallet | null>(null);
 
@@ -92,8 +93,9 @@ export default function Page() {
   // market rate behind it: without a rate the page shows "-".
   const houseVenta = isRateInRange(pygHouseRates.rate.venta) ? pygHouseRates.rate.venta : null;
 
-  // What the house pays for a dollar bill: only for Efectivo USD, the one method
-  // where the user sells dollars. Without it that card shows "-", never the venta.
+  // What the house pays for a dollar bill: for Efectivo USD, the one method where
+  // the user sells dollars, and for the answer at the top, which is the same
+  // amount. Without it both show "-", never the venta.
   const houseCompra = isRateInRange(pygHouseRates.rate.compra) ? pygHouseRates.rate.compra : null;
 
   // The shop's own ₲ per dollar. It never replaces the house's rate, except when
@@ -103,15 +105,6 @@ export default function Page() {
   const isShopRateOutOfRange = !!shopRate && shopRateValue === null;
   const isShopRateReference = !houseVenta && houseRatesTried && shopRateValue !== null;
   const referenceVenta = isShopRateReference ? shopRateValue : houseVenta;
-
-  // Base para el recuadro U$D principal y todo lo que deriva de él (Dólar
-  // Oficial, Tarjeta +30%). With the switch on they convert the price without
-  // IVA, and say so.
-  const usdAmount = calcReferenceUsdAmount(isTouristPrice ? priceWithoutIva(pygAmountRaw) : pygAmountRaw, referenceVenta) ?? 0;
-  const hasAmount = usdAmount > 0;
-
-  const oficialARS = hasAmount && arsRates.oficial ? usdAmount * arsRates.oficial : null;
-  const tarjetaARS = hasAmount && arsRates.tarjeta ? usdAmount * arsRates.tarjeta : null;
 
   // The wallets with their own rate, which the user can calibrate with a real
   // purchase; the calibration follows the market (see estimateDollarAppRate).
@@ -144,6 +137,16 @@ export default function Page() {
     return calcReferenceUsdAmount(pyg, rate) ?? 0;
   };
 
+  const hasAmount = pygAmountRaw > 0 && !!referenceVenta;
+
+  // The answer at the top repeats two of the cards below: cash dollars, with their
+  // value in pesos, and the Argentine bank card. Never another figure: two
+  // different amounts for one price is what confused people (26/12/2026).
+  const answerMethodId = isShopRateReference ? SHOP_RATE_METHOD.id : 'efectivo-usd';
+  const answerUSD = getUsdAmountForMethod(answerMethodId) || null;
+  const answerOficialARS = answerUSD && arsRates.oficial ? answerUSD * arsRates.oficial : null;
+  const answerTarjetaARS = (arsRates.tarjeta && getUsdAmountForMethod('tarjeta-banco') * arsRates.tarjeta) || null;
+
   // Fixed order: Tarjeta banco, the wallets marked as the user's, cash dollars at
   // the house's compra and, once typed, at the shop's.
   const arsRatesForPayment = arsRates.oficial && arsRates.tarjeta
@@ -166,22 +169,6 @@ export default function Page() {
   const cheapestIds = hasAmount && arsRatesForPayment
     ? getCheapestMethodIds(getUsdAmountForMethod, arsRatesForPayment, comparableMethods(paymentCards, ownRate))
     : [];
-
-  // Same winner as the ⭐ badge, repeated right under the amount. On a tie the
-  // AR$ method's amount is the one shown.
-  const cheapestMethods = paymentCards.filter((m) => cheapestIds.includes(m.id));
-  const cheapestMain = cheapestMethods.find((m) => m.rateType !== 'market') ?? cheapestMethods[0];
-  const cheapestARS = cheapestMain && arsRatesForPayment && cheapestMain.rateType !== 'market'
-    ? calcPaymentMethod(cheapestMain, getUsdAmountForMethod(cheapestMain.id), arsRatesForPayment)
-    : null;
-  // Which price the winner pays; a tie between both prices names neither.
-  const cheapestPriceLabel = !isTouristPrice ? ''
-    : cheapestMethods.every((m) => isDiscounted(m.id)) ? ' · sin IVA'
-      : cheapestMethods.some((m) => isDiscounted(m.id)) ? '' : ' · sin descuento';
-  // AR$ value of the winning dollars, at the same rate the comparison uses.
-  const cheapestUsdInARS = cheapestMain && cheapestARS == null && arsRates.oficial
-    ? getUsdAmountForMethod(cheapestMain.id) * arsRates.oficial
-    : null;
 
   // Fecha/hora de la cotización según la propia casa (no la hora del fetch);
   // el detalle de Chaco/Maxi queda solo dentro de "Ver cotizaciones".
@@ -206,7 +193,7 @@ export default function Page() {
     return houseRatesTried ? 'Revisá la tasa del local' : 'Cargando la tasa de cambio…';
   };
 
-  const withoutIva = isTouristPrice && hasAmount ? ' · sin IVA' : '';
+  const withoutIva = (methodId: string) => (hasAmount && isDiscounted(methodId) ? ' · sin IVA' : '');
 
   const renderEfectivoUsdRates = () => (
     <div className="conv-expand-row">
@@ -242,150 +229,69 @@ export default function Page() {
               onChange={(e) => handleAmountChange(e.target.value)}
             />
           </div>
-          {cheapestMain && (
-            <div className="cheapest-card">
-              <p className="cheapest-card-label">⭐ Más barato{cheapestPriceLabel}</p>
-              <p className="cheapest-card-main">
-                <span className="cheapest-card-method">{cheapestMethods.map((m) => m.name).join(', ').replace(/, ([^,]*)$/, ' y $1')}</span>{' '}
-                <span className="cheapest-card-amount">
-                  <span className="cheapest-card-dot">·</span>{' '}
-                  {cheapestARS != null
-                    ? `AR$${formatCurrency(cheapestARS)}`
-                    : `U$D ${formatCurrency(getUsdAmountForMethod(cheapestMain.id))}`}
-                </span>
-              </p>
-              {cheapestUsdInARS != null && (
-                <p className="cheapest-card-ars">≈ AR${Math.round(cheapestUsdInARS).toLocaleString('es-PY')}</p>
-              )}
-            </div>
-          )}
         </div>
 
-        <div className="divider" />
-
         <div className="pyg-auto-section">
-          <div className="result-box">
-            <div className="result-box-left">
-              <span className="result-box-symbol">U$D</span>
-              <span className="result-box-value">{hasAmount ? formatCurrency(usdAmount) : '-'}</span>
+          <div className="answer">
+            <div className="result-box result-box--main">
+              <div className="result-box-left">
+                <span className="result-box-symbol">U$D</span>
+                <span className="result-box-value">{formatCurrency(answerUSD)}</span>
+              </div>
+              {isShopRateReference ? (
+                <span className="result-box-label">✏️ tasa del local{withoutIva(answerMethodId)}</span>
+              ) : referenceVenta && !houseCompra ? (
+                <span className="result-box-label">Falta la tasa de compra</span>
+              ) : referenceVenta && pygIsLive ? (
+                <span className="result-box-label">🟢 en vivo{withoutIva(answerMethodId)}</span>
+              ) : referenceVenta ? (
+                <span className="result-box-label result-box-label--stale">
+                  {isHouseRatesLoading ? '⏳ actualizando' : '🟡 sin conexión'}
+                  {pygRateDate && <> · <span className="rate-date">tasa del {pygRateDate}</span></>}{withoutIva(answerMethodId)}
+                </span>
+              ) : isHouseRatesLoading ? (
+                <span className="result-box-label">⏳ cargando...</span>
+              ) : (
+                <span className="result-box-label">🔴 sin conexión</span>
+              )}
             </div>
-            {isShopRateReference ? (
-              <span className="result-box-label">✏️ tasa del local</span>
-            ) : referenceVenta && pygIsLive ? (
-              <span className="result-box-label">🟢 en vivo{withoutIva}</span>
-            ) : referenceVenta ? (
-              <span className="result-box-label result-box-label--stale">
-                {isHouseRatesLoading ? '⏳ actualizando' : '🟡 sin conexión'}
-                {pygRateDate && <> · <span className="rate-date">tasa del {pygRateDate}</span></>}{withoutIva}
+
+            <div className="result-box">
+              <div className="result-box-left">
+                <span className="result-box-symbol">≈ AR$</span>
+                <span className="result-box-value">{formatCurrency(answerOficialARS)}</span>
+              </div>
+              <span className={`result-box-label ${arsStaleDate ? 'result-box-label--stale' : ''}`}>
+                Dólar Oficial{withoutIva(answerMethodId)}{arsStaleDate && <> <span className="rate-date">🟡 del {arsStaleDate}</span></>}
               </span>
-            ) : isHouseRatesLoading ? (
-              <span className="result-box-label">⏳ cargando...</span>
-            ) : (
-              <span className="result-box-label">🔴 sin conexión</span>
-            )}
+            </div>
+
+            <div className="result-box">
+              <div className="result-box-left">
+                <span className="result-box-symbol">AR$</span>
+                <span className="result-box-value">{formatCurrency(answerTarjetaARS)}</span>
+              </div>
+              <span className={`result-box-label ${arsStaleDate ? 'result-box-label--stale' : ''}`}>
+                Con tarjeta{withoutIva('tarjeta-banco')}{arsStaleDate && <> <span className="rate-date">🟡 del {arsStaleDate}</span></>}
+              </span>
+            </div>
           </div>
 
           {isPygRateMissing && (
             <div className="rate-missing-hint">
               <p role="status">
                 No se pudo obtener la tasa de cambio. Reintentá o escribí la tasa del local
-                más abajo.
+                en “Más opciones”, más abajo.
               </p>
               {retryButton}
             </div>
           )}
-
-          <div className="result-box">
-            <div className="result-box-left">
-              <span className="result-box-symbol">AR$</span>
-              <span className="result-box-value">{formatCurrency(oficialARS)}</span>
-            </div>
-            <span className={`result-box-label ${arsStaleDate ? 'result-box-label--stale' : ''}`}>
-              Dólar Oficial{withoutIva}{arsStaleDate && <> <span className="rate-date">🟡 del {arsStaleDate}</span></>}
-            </span>
-          </div>
-
-          <div className="result-box">
-            <div className="result-box-left">
-              <span className="result-box-symbol">AR$</span>
-              <span className="result-box-value">{formatCurrency(tarjetaARS)}</span>
-            </div>
-            <span className={`result-box-label ${arsStaleDate ? 'result-box-label--stale' : ''}`}>
-              Tarjeta +30%{withoutIva}{arsStaleDate && <> <span className="rate-date">🟡 del {arsStaleDate}</span></>}
-            </span>
-          </div>
 
           {isArsRateMissing && (
             <div className="ars-missing-hint">
               <p role="status">Falta la tasa de cambio a pesos: no se pudo obtener el dólar oficial o tarjeta.</p>
               {retryButton}
             </div>
-          )}
-
-          <div className="shop-rate">
-            <label htmlFor="shop-rate">Tasa del local (opcional)</label>
-            <div className="input-wrapper">
-              <span className="currency-symbol">₲</span>
-              <input
-                id="shop-rate"
-                type="text"
-                className="rate-input"
-                placeholder="Ej.: 5.900"
-                inputMode="numeric"
-                value={shopRate}
-                onChange={(e) => setShopRate(e.target.value)}
-                aria-describedby="shop-rate-help"
-              />
-              {shopRate && (
-                <button type="button" className="shop-rate-clear" onClick={() => setShopRate('')}>
-                  Borrar
-                </button>
-              )}
-            </div>
-            {isShopRateOutOfRange ? (
-              <p id="shop-rate-help" className="rate-missing-hint" role="alert">
-                La tasa del local tiene que estar entre ₲4.000 y ₲10.000 por dólar. Revisá el número.
-              </p>
-            ) : (
-              <p id="shop-rate-help" className="shop-rate-help">
-                Guaraníes que te toma el local por cada dólar: la comparamos con las demás formas de
-                pago. Se guarda 12 horas.
-              </p>
-            )}
-          </div>
-
-          <button
-            type="button"
-            role="switch"
-            aria-checked={isTouristPrice}
-            className="tourist-switch"
-            onClick={() => setIsTouristPrice(!isTouristPrice)}
-          >
-            <span className="tourist-switch-text">
-              <span className="tourist-switch-title">Descuento turista (sin IVA)</span>
-              <span className="tourist-switch-detail">
-                {isTouristPrice && pygAmountRaw > 0
-                  ? `₲${pygAmount} → ₲${Math.round(priceWithoutIva(pygAmountRaw)).toLocaleString('es-PY')} en las formas de pago marcadas`
-                  : 'Precio ÷ 1,1. Preguntá si el local lo hace y con qué forma de pago.'}
-              </span>
-            </span>
-            <span className="tourist-switch-track" aria-hidden="true" />
-          </button>
-          {isTouristPrice && (
-            <fieldset className="check-list tourist-methods">
-              <legend>¿Con qué formas de pago te lo hacen?</legend>
-              {paymentCards.map((method) => (
-                <label key={method.id} className="check-row">
-                  <input
-                    type="checkbox"
-                    checked={hasTouristDiscount(method.id, touristChoices)}
-                    onChange={(e) => setTouristChoice(method.id, e.target.checked)}
-                  />
-                  <span>{method.name}</span>
-                </label>
-              ))}
-              <p className="tourist-switch-detail">Lo decide cada local. Recordamos lo que marques.</p>
-            </fieldset>
           )}
         </div>
 
@@ -401,23 +307,26 @@ export default function Page() {
           <div className="results-compact">
             {paymentCards.map((method) => {
               const isCheapest = cheapestIds.includes(method.id);
-              const isMarket = method.rateType === 'market';
+              // Only cash dollars show U$D, the same amount as at the top. Wallbit and
+              // the shop pay with dollars too, but another amount: they show pesos.
+              const showsUSD = method.id === 'efectivo-usd';
               const calibWallet = CALIBRATED_WALLETS[method.id];
               const methodUsdAmount = getUsdAmountForMethod(method.id);
-              const rawValue = isMarket
+              const rawValue = showsUSD
                 ? (methodUsdAmount || null)
                 : arsRatesForPayment && methodUsdAmount
-                  ? calcPaymentMethod(method, methodUsdAmount, arsRatesForPayment)
+                  ? method.rateType === 'market'
+                    ? methodUsdAmount * arsRatesForPayment.oficial
+                    : calcPaymentMethod(method, methodUsdAmount, arsRatesForPayment)
                   : null;
 
               const feeLabel = method.id === 'wallbit' && calibrations.wallbit ? 'comisión incluida' : method.fee > 0 ? `+${method.fee}%` : '0% comisión';
               const networkFeeLabel = method.network ? `${method.network} · ${feeLabel}` : feeLabel;
-              const inARS = arsRates.oficial ? ` · ≈ AR$${formatCurrency(methodUsdAmount * arsRates.oficial)}` : '';
               const rateLabel =
                 method.id === SHOP_RATE_METHOD.id
-                  ? `Tasa del local ₲${shopRate}${inARS}`
+                  ? `Tasa del local ₲${shopRate} · a dólar oficial`
                   : method.id === WALLET_METHODS.wallbit.id
-                  ? `${walletRateLabel(walletEstimates.wallbit)}${inARS}`
+                  ? `${walletRateLabel(walletEstimates.wallbit)} · a dólar oficial`
                   : method.id === 'efectivo-usd'
                     ? houseCompra ? `Compra ₲${houseCompra.toLocaleString('es-PY')}` : 'Falta la tasa de compra'
                     : method.id === 'arq-dolarapp'
@@ -425,7 +334,7 @@ export default function Page() {
                       : method.rateType === 'tarjeta' ? 'Dólar Tarjeta +30%' :
                         method.fee > 0 ? `Tasa Mastercard +${method.fee}%` : 'Tasa interbancaria';
 
-              const mainValueDisplay = isMarket
+              const mainValueDisplay = showsUSD
                 ? `U$D ${formatCurrency(rawValue)}`
                 : `AR$${formatCurrency(rawValue)}`;
 
@@ -443,7 +352,7 @@ export default function Page() {
                         {isCheapest && <span className="cheapest-badge">⭐ Más barato</span>}
                       </div>
                       <div className="payment-card-network">{networkFeeLabel}</div>
-                      <div className={`payment-card-value${isMarket ? ' usd' : ''}`}>{mainValueDisplay}</div>
+                      <div className={`payment-card-value${showsUSD ? ' usd' : ''}`}>{mainValueDisplay}</div>
                       <div className="payment-card-label">
                         {rateLabel}{isTouristPrice && (isDiscounted(method.id) ? ' · sin IVA' : ' · sin descuento')}
                       </div>
@@ -522,114 +431,195 @@ export default function Page() {
           )}
         </div>
 
-        <div className="divider" />
-
-        <div className="ars-section">
-          <div className="ars-header">
-            <span className="ars-title">Tasas USD → ARS</span>
-            <span className={`ars-status ${isArsLoading ? 'loading' : isError ? 'error' : arsStaleDate ? 'stale' : ''}`}>
-              {!isArsLoading && arsStaleDate
-                ? <>🟡 sin conexión · <span className="rate-date">tasa del {arsStaleDate}</span></>
-                : arsStatus}
-            </span>
-          </div>
-
-          <div className="ars-rates-compact">
-            <div className="ars-rate-compact-item">
-              <div className="ars-rate-compact-label">Oficial</div>
-              <div className="ars-rate-compact-value">
-                {arsRates.oficial ? `AR$${arsRates.oficial.toLocaleString('es-AR', { minimumFractionDigits: 2 })}` : '-'}
-              </div>
-            </div>
-            <div className="ars-rate-compact-item">
-              <div className="ars-rate-compact-label">Tarjeta</div>
-              <div className="ars-rate-compact-value">
-                {arsRates.tarjeta ? `AR$${arsRates.tarjeta.toLocaleString('es-AR', { minimumFractionDigits: 2 })}` : '-'}
-              </div>
-            </div>
-          </div>
-
-          <div className="ars-optional">
-            <button
-              type="button"
-              className="ars-optional-toggle"
-              onClick={() => setShowOptionalArs(!showOptionalArs)}
-            >
-              {showOptionalArs ? 'Ocultar MEP y Cripto ▲' : 'Mostrar MEP y Cripto ▼'}
-            </button>
-            <div className={`ars-optional-rates ${showOptionalArs ? 'visible' : ''}`}>
-              <div className="ars-rate-item">
-                <div className="ars-rate-name">MEP</div>
-                <div className="ars-rate-value">
-                  {arsRates.mep ? `AR$${arsRates.mep.toLocaleString('es-AR', { minimumFractionDigits: 2 })}` : '-'}
-                </div>
-              </div>
-              <div className="ars-rate-item">
-                <div className="ars-rate-name">Cripto</div>
-                <div className="ars-rate-value">
-                  {arsRates.cripto ? `AR$${arsRates.cripto.toLocaleString('es-AR', { minimumFractionDigits: 2 })}` : '-'}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Tasa automática — fuente (Chaco/Maxi) solo visible en "Ver cotizaciones" */}
-        <div className="casa-cambio-section">
-          <div className="casa-cambio-body">
-            <p className="casa-cambio-input-label">
-              Venta USD{houseVenta ? ` ₲${houseVenta.toLocaleString('es-PY')}` : ' -'}
-              {houseUpdatedAt ? ` · act. ${houseUpdatedAt}` : ''}
-            </p>
-            <p className="casa-cambio-help">Se actualiza automáticamente.</p>
-          </div>
-
-          {/* Casas de cambio — consulta secundaria */}
+        <div className="wallets-section">
           <button
             type="button"
-            className="casa-cambio-header"
-            onClick={() => toggleExpansion('casaCambio')}
+            className="wallets-toggle"
+            aria-expanded={showMoreOptions}
+            aria-controls="more-options"
+            onClick={() => setShowMoreOptions(!showMoreOptions)}
           >
-            <span>📊 Ver cotizaciones de casas de cambio</span>
-            <span>{expansions.casaCambio ? '▲' : '▼'}</span>
+            <span>
+              <span className="wallets-toggle-title">Más opciones</span>
+              <span className="tourist-switch-detail">Tasa del local, descuento turista y cotizaciones</span>
+            </span>
+            <span className="conv-card-chevron" aria-hidden="true">{showMoreOptions ? '▲' : '▼'}</span>
           </button>
-          {expansions.casaCambio && (
-            <div className="casa-cambio-body">
-              <p className="casa-cambio-intro">Consultá los sitios en vivo para comparar antes de ir</p>
-
-              <div className="casa-cambio-widget">
-                <button
-                  type="button"
-                  className="casa-cambio-widget-toggle"
-                  onClick={() => toggleExpansion('casaCambioChacoWidget')}
-                >
-                  <span>🏦 Cambios Chaco</span>
-                  <span className="conv-card-chevron">{expansions.casaCambioChacoWidget ? '▲' : '▼'}</span>
-                </button>
-                <iframe
-                  className={`widget-frame ${expansions.casaCambioChacoWidget ? 'expanded' : ''}`}
-                  src="https://www.cambioschaco.com.py/widgets/cotizacion/?lang=es"
-                  title="Cambios Chaco"
+          <div id="more-options" className="more-options" hidden={!showMoreOptions}>
+            <div className="shop-rate">
+              <label htmlFor="shop-rate">Tasa del local (opcional)</label>
+              <div className="input-wrapper">
+                <span className="currency-symbol">₲</span>
+                <input
+                  id="shop-rate"
+                  type="text"
+                  className="rate-input"
+                  placeholder="Ej.: 5.900"
+                  inputMode="numeric"
+                  value={shopRate}
+                  onChange={(e) => setShopRate(e.target.value)}
+                  aria-describedby="shop-rate-help"
                 />
+                {shopRate && (
+                  <button type="button" className="shop-rate-clear" onClick={() => setShopRate('')}>
+                    Borrar
+                  </button>
+                )}
+              </div>
+              {isShopRateOutOfRange ? (
+                <p id="shop-rate-help" className="rate-missing-hint" role="alert">
+                  La tasa del local tiene que estar entre ₲4.000 y ₲10.000 por dólar. Revisá el número.
+                </p>
+              ) : (
+                <p id="shop-rate-help" className="shop-rate-help">
+                  Guaraníes que te toma el local por cada dólar: la comparamos con las demás formas de
+                  pago. Se guarda 12 horas.
+                </p>
+              )}
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isTouristPrice}
+              className="tourist-switch"
+              onClick={() => setIsTouristPrice(!isTouristPrice)}
+            >
+              <span className="tourist-switch-text">
+                <span className="tourist-switch-title">Descuento turista (sin IVA)</span>
+                <span className="tourist-switch-detail">
+                  {isTouristPrice && pygAmountRaw > 0
+                    ? `₲${pygAmount} → ₲${Math.round(priceWithoutIva(pygAmountRaw)).toLocaleString('es-PY')} en las formas de pago marcadas`
+                    : 'Precio ÷ 1,1. Preguntá si el local lo hace y con qué forma de pago.'}
+                </span>
+              </span>
+              <span className="tourist-switch-track" aria-hidden="true" />
+            </button>
+            {isTouristPrice && (
+              <fieldset className="check-list tourist-methods">
+                <legend>¿Con qué formas de pago te lo hacen?</legend>
+                {paymentCards.map((method) => (
+                  <label key={method.id} className="check-row">
+                    <input
+                      type="checkbox"
+                      checked={hasTouristDiscount(method.id, touristChoices)}
+                      onChange={(e) => setTouristChoice(method.id, e.target.checked)}
+                    />
+                    <span>{method.name}</span>
+                  </label>
+                ))}
+                <p className="tourist-switch-detail">Lo decide cada local. Recordamos lo que marques.</p>
+              </fieldset>
+            )}
+
+            <div className="ars-section">
+              <div className="ars-header">
+                <span className="ars-title">Tasas USD → ARS</span>
+                <span className={`ars-status ${isArsLoading ? 'loading' : isError ? 'error' : arsStaleDate ? 'stale' : ''}`}>
+                  {!isArsLoading && arsStaleDate
+                    ? <>🟡 sin conexión · <span className="rate-date">tasa del {arsStaleDate}</span></>
+                    : arsStatus}
+                </span>
               </div>
 
-              <div className="casa-cambio-widget">
+              <div className="ars-rates-compact">
+                <div className="ars-rate-compact-item">
+                  <div className="ars-rate-compact-label">Oficial</div>
+                  <div className="ars-rate-compact-value">
+                    {arsRates.oficial ? `AR$${arsRates.oficial.toLocaleString('es-AR', { minimumFractionDigits: 2 })}` : '-'}
+                  </div>
+                </div>
+                <div className="ars-rate-compact-item">
+                  <div className="ars-rate-compact-label">Tarjeta</div>
+                  <div className="ars-rate-compact-value">
+                    {arsRates.tarjeta ? `AR$${arsRates.tarjeta.toLocaleString('es-AR', { minimumFractionDigits: 2 })}` : '-'}
+                  </div>
+                </div>
+              </div>
+
+              <div className="ars-optional">
                 <button
                   type="button"
-                  className="casa-cambio-widget-toggle"
-                  onClick={() => toggleExpansion('casaCambioMaxiWidget')}
+                  className="ars-optional-toggle"
+                  onClick={() => setShowOptionalArs(!showOptionalArs)}
                 >
-                  <span>💵 Maxicambios</span>
-                  <span className="conv-card-chevron">{expansions.casaCambioMaxiWidget ? '▲' : '▼'}</span>
+                  {showOptionalArs ? 'Ocultar MEP y Cripto ▲' : 'Mostrar MEP y Cripto ▼'}
                 </button>
-                <iframe
-                  className={`widget-frame ${expansions.casaCambioMaxiWidget ? 'expanded' : ''}`}
-                  src="https://www.maxicambios.com.py/share"
-                  title="Maxicambios"
-                />
+                <div className={`ars-optional-rates ${showOptionalArs ? 'visible' : ''}`}>
+                  <div className="ars-rate-item">
+                    <div className="ars-rate-name">MEP</div>
+                    <div className="ars-rate-value">
+                      {arsRates.mep ? `AR$${arsRates.mep.toLocaleString('es-AR', { minimumFractionDigits: 2 })}` : '-'}
+                    </div>
+                  </div>
+                  <div className="ars-rate-item">
+                    <div className="ars-rate-name">Cripto</div>
+                    <div className="ars-rate-value">
+                      {arsRates.cripto ? `AR$${arsRates.cripto.toLocaleString('es-AR', { minimumFractionDigits: 2 })}` : '-'}
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
-          )}
+
+            {/* Tasa automática — fuente (Chaco/Maxi) solo visible en "Ver cotizaciones" */}
+            <div className="casa-cambio-section">
+              <div className="casa-cambio-body">
+                <p className="casa-cambio-input-label">
+                  Venta USD{houseVenta ? ` ₲${houseVenta.toLocaleString('es-PY')}` : ' -'}
+                  {houseUpdatedAt ? ` · act. ${houseUpdatedAt}` : ''}
+                </p>
+                <p className="casa-cambio-help">Se actualiza automáticamente.</p>
+              </div>
+
+              {/* Casas de cambio — consulta secundaria */}
+              <button
+                type="button"
+                className="casa-cambio-header"
+                onClick={() => toggleExpansion('casaCambio')}
+              >
+                <span>📊 Ver cotizaciones de casas de cambio</span>
+                <span>{expansions.casaCambio ? '▲' : '▼'}</span>
+              </button>
+              {expansions.casaCambio && (
+                <div className="casa-cambio-body">
+                  <p className="casa-cambio-intro">Consultá los sitios en vivo para comparar antes de ir</p>
+
+                  <div className="casa-cambio-widget">
+                    <button
+                      type="button"
+                      className="casa-cambio-widget-toggle"
+                      onClick={() => toggleExpansion('casaCambioChacoWidget')}
+                    >
+                      <span>🏦 Cambios Chaco</span>
+                      <span className="conv-card-chevron">{expansions.casaCambioChacoWidget ? '▲' : '▼'}</span>
+                    </button>
+                    <iframe
+                      className={`widget-frame ${expansions.casaCambioChacoWidget ? 'expanded' : ''}`}
+                      src="https://www.cambioschaco.com.py/widgets/cotizacion/?lang=es"
+                      title="Cambios Chaco"
+                    />
+                  </div>
+
+                  <div className="casa-cambio-widget">
+                    <button
+                      type="button"
+                      className="casa-cambio-widget-toggle"
+                      onClick={() => toggleExpansion('casaCambioMaxiWidget')}
+                    >
+                      <span>💵 Maxicambios</span>
+                      <span className="conv-card-chevron">{expansions.casaCambioMaxiWidget ? '▲' : '▼'}</span>
+                    </button>
+                    <iframe
+                      className={`widget-frame ${expansions.casaCambioMaxiWidget ? 'expanded' : ''}`}
+                      src="https://www.maxicambios.com.py/share"
+                      title="Maxicambios"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 

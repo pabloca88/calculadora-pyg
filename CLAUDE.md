@@ -76,9 +76,21 @@ cached in memory (30 min). The resolution and the scraping cache live in
 - `Cache-Control: public, s-maxage=60, stale-while-revalidate=300`.
 
 ### Calculation
-- **Single reference rate = Chaco VENTA (decided 13/10/2026).** One house, one
-  number: the U$D box, AR$ Oficial, Tarjeta +30% and every card or wallet use
-  `rate.venta` (the Maxi fallback uses its venta too).
+- **The top is only the answer (decided 26/12/2026):** U$D at the house's compra,
+  that amount in AR$ at the oficial, and AR$ "Con tarjeta". They are the same
+  figures as the Efectivo USD and bank card cards below, never a third one.
+- **One dollar value on the page:** only Efectivo USD shows U$D. Wallbit and the
+  shop's rate pay with another amount of dollars, so their cards show AR$ at the
+  oficial.
+- **Cards and wallets use the house's VENTA (decided 13/10/2026)** (the Maxi
+  fallback uses its venta too). "Con tarjeta" does as well, so it is not the
+  dollars at the top × the dólar tarjeta.
+- "Más barato" is only a badge on a payment card, and needs at least two methods
+  with an amount (`getCheapestMethodIds`).
+- **"Más opciones"**, below the cards and closed on every open, holds the shop's
+  rate, the tourist discount, the USD → ARS rates and the exchange houses.
+- **Light theme always:** `color-scheme: only light` in the page, the manual and
+  the offline page. Never add a `prefers-color-scheme` rule.
 - **"Mis billeteras" (decided 26/12/2026):** Mercado Pago, ARQ/DollarApp, Payoneer
   and Wallbit show only when the user marks them as "las tengo"
   (`src/lib/wallets.ts`, saved in `my_wallets_v1`). A new user starts with none;
@@ -87,8 +99,8 @@ cached in memory (30 min). The resolution and the scraping cache live in
   too). Every marked wallet takes part in "Más barato" (DollarApp once calibrated,
   see below). The Argentine bank card and cash always show. Unmarking a wallet
   keeps its calibration.
-- **Wallbit (added 26/12/2026)** is a USD balance, so its card is in U$D. The user
-  calibrates it with a real purchase, like DollarApp: same rules, range and
+- **Wallbit (added 26/12/2026)** is a USD balance; its card shows AR$ at the
+  oficial. The user calibrates it with a real purchase, like DollarApp: same rules, range and
   "Borrar calibración", own key (`pyg_calc_effective_wallbit`), fee already
   inside. Without a calibration it uses venta ÷ 1,02 (`estimateWallbitRate`),
   labelled "estimado, +2% incluido", and competes. The 2% is Wallbit's published
@@ -97,8 +109,8 @@ cached in memory (30 min). The resolution and the scraping cache live in
   in for it.
 - **Efectivo USD = the house's COMPRA (decided 26/12/2026).** It is the only
   method where the user sells dollars, and compra is what the house pays for them.
-  `compra` is used nowhere else and is never a fallback: without it that card
-  shows "-" and doesn't compete. The native app still used the venta that day.
+  The top of the page repeats it. `compra` is never a fallback, nor is the venta
+  one for it: without it both show "-" and cash doesn't compete. The native app still used the venta that day.
 - **"Tasa del local" (decided 26/12/2026)** is the only rate the user can type
   (`src/lib/shopRate.ts`, localStorage `shop_rate_v1`, 12 h). It never replaces
   the house's venta, except when there is no house rate at all, not even a saved
@@ -115,8 +127,8 @@ cached in memory (30 min). The resolution and the scraping cache live in
   the exemption to the buyer (a non-resident foreigner) and the shop, not to how
   they pay. A shop may still refuse it with one method, so each can be unticked
   (`src/lib/touristDiscount.ts`, saved in `tourist_methods_v1`); only then can the
-  discount change which one is cheapest. The three result
-  boxes convert the price without IVA and say so.
+  discount change which one is cheapest. The top follows its two cards and says
+  "sin IVA" when they do.
 - **DollarApp estimate (decided 16/11/2026, same rule in the native app):**
   `estimateDollarAppRate` in `src/lib/calculator.ts`. The shipped reference
   (5.991,05 from 28/07/2026) is shown but never competes for "cheapest"
@@ -142,7 +154,7 @@ cached in memory (30 min). The resolution and the scraping cache live in
 - Sanity everywhere (parsers and push): compra and venta in **4,000–10,000** and
   venta > compra; otherwise discarded (null / 400).
 - Neutral UI: the main card never names Chaco/Maxi: "Venta USD ₲X · act. DD/MM
-  HH:MM" at the bottom and "Compra ₲X" on Efectivo USD. "act." is the house's own
+  HH:MM" in "Más opciones" and "Compra ₲X" on Efectivo USD. "act." is the house's own
   `updatedAt`, not the fetch time.
 
 ### iPhone Duo
@@ -170,7 +182,8 @@ scripts; `frame-src` allows www and bare domains of both houses for the
   - `npm run test:offline`: only the offline and rollback-file tests.
 - Import `test` from `e2e/helpers.ts` in every spec: it mocks the rates and
   blocks the internet. Only `live-rates.spec.ts` uses live APIs.
-  `e2e/golden-numbers.spec.ts` holds every ₲550.000 figure: edit it only when a
+  `e2e/golden-numbers.spec.ts` holds every ₲550.000 figure, and the ₲100.000
+  answer: edit it only when a
   change in the numbers was decided.
 - `npm run phone`: serves the production build over HTTPS on the local Wi-Fi, to
   try it (offline included) on an iPhone. A build rewrites the generated PWA files

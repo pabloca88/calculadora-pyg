@@ -198,7 +198,7 @@ export function calcPaymentMethod(
  * de una conversión Gs→USD distinta (ej. Efectivo USD usa la tasa COMPRA de
  * una casa de cambio, ARQ/DollarApp usa su tasa efectiva medida), por eso el
  * monto en USD se resuelve por método via getUsdAmount en lugar de un único
- * valor compartido.
+ * valor compartido. Con menos de dos montos no hay nada que comparar: [].
  */
 export function getCheapestMethodIds(
   getUsdAmount: (methodId: string) => number,
@@ -216,8 +216,8 @@ export function getCheapestMethodIds(
     return { id: method.id, arsValue };
   });
 
+  if (comparisons.filter(c => Number.isFinite(c.arsValue)).length < 2) return [];
   const minValue = Math.min(...comparisons.map(c => c.arsValue));
-  if (!Number.isFinite(minValue)) return [];
 
   return comparisons
     .filter(c => Math.abs(c.arsValue - minValue) < 1)

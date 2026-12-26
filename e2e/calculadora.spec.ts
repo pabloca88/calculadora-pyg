@@ -1,4 +1,4 @@
-import { test, expect, RATE_OK, fulfillJson, enterAmount, haveWallets, openMyWallets, waitForRates, amountIn } from './helpers';
+import { test, expect, RATE_OK, fulfillJson, enterAmount, haveWallets, openMoreOptions, openMyWallets, waitForRates, amountIn } from './helpers';
 import type { Page } from '@playwright/test';
 
 // ─── HELPERS ────────────────────────────────────────────────────────────────
@@ -52,6 +52,7 @@ test('T03 - Las tasas ARS cargan y muestran valores reales (no ceros)', async ({
   // Wait for the "en vivo" badge to appear
   await expect(page.locator('.ars-status')).toHaveText('en vivo', { timeout: 15000 });
   // Oficial rate (primer item compacto) debe ser un número real > 1000
+  await openMoreOptions(page);
   const oficial = page.locator('.ars-rate-compact-value').first();
   await expect(oficial).toBeVisible();
   const text = (await oficial.textContent()) ?? '';
@@ -98,9 +99,10 @@ test('T07 - AR$ Tarjeta +30% es mayor que AR$ Oficial', async ({ page }) => {
   await waitForRates(page);
   await enterAmount(page, '100000');
   const values = page.locator('.result-box-value');
-  // Tarjeta should be ~30% more
+  // The dólar tarjeta is 30% over the oficial, but a bank card converts at the
+  // venta and cash dollars at the compra, a few percent apart.
   const ratio = (await amountIn(values.nth(2))) / (await amountIn(values.nth(1)));
-  expect(ratio).toBeGreaterThan(1.25);
+  expect(ratio).toBeGreaterThan(1.15);
   expect(ratio).toBeLessThan(1.35);
 });
 
@@ -199,9 +201,10 @@ test('T14 - La card Efectivo USD muestra un label neutral ("Compra ₲X"), nunca
   expect(labelText).not.toMatch(/venta/i);
   expect(labelText).not.toMatch(/Chaco|Maxi/i);
 
-  // Un solo campo de tasa ("Tasa del local"), siempre visible; la venta de la
+  // Un solo campo de tasa ("Tasa del local"), dentro de "Más opciones"; la venta de la
   // casa se muestra pero no se edita.
   await expect(page.locator('.rate-input')).toHaveCount(1);
+  await openMoreOptions(page);
   await expect(page.getByLabel('Tasa del local (opcional)')).toBeVisible();
   await expect(page.locator('.casa-cambio-input-label')).toHaveText(/^Venta USD ₲/);
 
@@ -336,10 +339,9 @@ test('T21b - "act." muestra el updatedAt de la casa ("12/10 17:25"), no la hora 
 // GRUPO 8: TASA DE REFERENCIA (sin fallback a tasa de mercado)
 // ════════════════════════════════════════════════════════════════════════════
 
-test('T22 - REGRESIÓN: ₲550.000 con venta Chaco ₲5.700 muestra U$D 96,49, y Efectivo USD la compra: U$D 98,21', async ({ page }) => {
-  // Mockeado para que el resultado sea determinístico. Tasa única de
-  // referencia = VENTA (decidido 13/10/2026); Efectivo USD vende dólares, así
-  // que usa la COMPRA (decidido 26/12/2026).
+test('T22 - REGRESIÓN: ₲550.000 con compra Chaco ₲5.600 muestra U$D 98,21 arriba y en Efectivo USD (nunca la venta, 96,49)', async ({ page }) => {
+  // Mockeado para que el resultado sea determinístico. Un solo valor en dólares
+  // en toda la página: la COMPRA, porque se venden dólares (decidido 26/12/2026).
   await page.route('**/api/pyg-rates', (route) =>
     route.fulfill({
       status: 200,
@@ -357,7 +359,7 @@ test('T22 - REGRESIÓN: ₲550.000 con venta Chaco ₲5.700 muestra U$D 96,49, y
   await enterAmount(page, '550000');
 
   const usdBox = page.locator('.result-box').first();
-  await expect(usdBox.locator('.result-box-value')).toHaveText('96,49', { timeout: 15000 });
+  await expect(usdBox.locator('.result-box-value')).toHaveText('98,21', { timeout: 15000 });
   await expect(page.locator('.casa-cambio-input-label')).toHaveText('Venta USD ₲5.700 · act. 13/10 17:00');
   const efectivo = page.locator('.payment-card').filter({ hasText: 'Efectivo USD' });
   await expect(efectivo.locator('.payment-card-label')).toHaveText('Compra ₲5.600');
@@ -367,14 +369,16 @@ test('T22 - REGRESIÓN: ₲550.000 con venta Chaco ₲5.700 muestra U$D 96,49, y
 test('T22a - Sin tasa de compra, Efectivo USD muestra "-" y no compite (nunca usa la venta)', async ({ page }) => {
   await page.route('**/api/pyg-rates', fulfillJson({ ...RATE_OK, rate: { ...RATE_OK.rate, compra: null } }));
   await page.goto('/');
-  await waitForRates(page);
+  await expect(page.locator('.ars-status')).toHaveText('en vivo', { timeout: 15000 });
   await enterAmount(page, '550000');
 
   const efectivo = page.locator('.payment-card').filter({ hasText: 'Efectivo USD' });
   await expect(efectivo.locator('.payment-card-value')).toHaveText('U$D -');
   await expect(efectivo.locator('.payment-card-label')).toHaveText('Falta la tasa de compra');
   await expect(efectivo.locator('.cheapest-badge')).toHaveCount(0);
-  await expect(page.locator('.result-box-value').first()).toHaveText('96,49');
+  // Tampoco arriba: ahí falta el dólar, y lo dice.
+  await expect(page.locator('.result-box-value').first()).toHaveText('-');
+  await expect(page.locator('.result-box-label').first()).toHaveText('Falta la tasa de compra');
 });
 
 test('T22b - Las tasas guardadas por los dos campos viejos se descartan (significaban otra cosa)', async ({ page }) => {
@@ -391,7 +395,7 @@ test('T22b - Las tasas guardadas por los dos campos viejos se descartan (signifi
   await page.goto('/');
   await enterAmount(page, '550000');
 
-  await expect(page.locator('.result-box').first().locator('.result-box-value')).toHaveText('96,49', { timeout: 15000 });
+  await expect(page.locator('.result-box').first().locator('.result-box-value')).toHaveText('98,21', { timeout: 15000 });
   await expect(page.getByLabel('Tasa del local (opcional)')).toHaveValue('');
   expect(await page.evaluate(() => [localStorage.getItem('chaco_rate'), localStorage.getItem('chaco_rate_venta_v1')])).toEqual([null, null]);
 });
@@ -401,6 +405,7 @@ test('T22c - Una tasa del local fuera de 4.000–10.000 avisa, no se usa y no se
   await page.goto('/');
   await waitForRates(page);
   await enterAmount(page, '550000');
+  await openMoreOptions(page);
 
   const rateInput = page.getByLabel('Tasa del local (opcional)');
   const usdValue = page.locator('.result-box').first().locator('.result-box-value');
@@ -410,13 +415,13 @@ test('T22c - Una tasa del local fuera de 4.000–10.000 avisa, no se usa y no se
   await rateInput.fill('59');
   await expect(alert).toContainText('entre ₲4.000 y ₲10.000');
   await expect(page.locator('.payment-card')).toHaveCount(2);
-  await expect(usdValue).toHaveText('96,49');
+  await expect(usdValue).toHaveText('98,21');
   expect(await saved()).toBeNull();
 
   await rateInput.fill('5900');
   await expect(alert).toHaveCount(0);
   await expect(page.locator('.payment-card')).toHaveCount(3);
-  await expect(usdValue).toHaveText('96,49');
+  await expect(usdValue).toHaveText('98,21');
   expect(await saved()).toContain('5.900');
 });
 
@@ -425,6 +430,7 @@ test('T22d - La tasa del local vuelve al reabrir, pero no después de 12 horas',
   await page.goto('/');
   await waitForRates(page);
   const rateInput = page.getByLabel('Tasa del local (opcional)');
+  await openMoreOptions(page);
   await rateInput.fill('5900');
   await page.reload();
   await expect(rateInput).toHaveValue('5.900');

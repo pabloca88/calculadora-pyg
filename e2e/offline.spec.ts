@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import type { BrowserContext, Page } from '@playwright/test';
-import { test, expect, fulfillJson, enterAmount } from './helpers';
+import { test, expect, fulfillJson, enterAmount, winners } from './helpers';
 
 /** The production app must open with no internet, once it was opened online. */
 
@@ -35,8 +35,8 @@ test('opens offline with the saved rates, dated, and the same numbers', { tag: '
   await expect(box(reopened, 0).locator('.result-box-label')).toContainText('🟡 sin conexión · tasa del 26/12 12:05');
   await expect(reopened.locator('.ars-status')).toContainText('🟡 sin conexión · tasa del');
   await expect(reopened.locator('body')).not.toContainText('en vivo');
-  await expect(reopened.locator('.result-box-value')).toHaveText(['89,00', '147.289,64', '191.476,54']);
-  await expect(reopened.locator('.cheapest-card > *')).toHaveText(['⭐ Más barato', 'Efectivo USD · U$D 93,22', '≈ AR$154.280']);
+  await expect(reopened.locator('.result-box-value')).toHaveText(['93,22', '154.279,66', '191.476,54']);
+  await expect(winners(reopened)).toHaveText(['Efectivo USD']);
   // Styles, font and logo come from the device too.
   expect(await reopened.evaluate(async () => {
     await document.fonts.ready;
@@ -89,7 +89,7 @@ test('the rollback file removes the service worker and keeps the saved data', as
       caches: (await caches.keys()).length,
     }))).toEqual({ workers: 0, caches: 0 });
     // The open page keeps working and nothing the user saved is lost.
-    await expect(box(page, 0).locator('.result-box-value')).toHaveText('89,00');
+    await expect(box(page, 0).locator('.result-box-value')).toHaveText('93,22');
     expect(await page.evaluate(() => localStorage.getItem('pyg_calc_house_rates_cache_v3'))).not.toBeNull();
   } finally {
     writeFileSync('public/sw.js', built);

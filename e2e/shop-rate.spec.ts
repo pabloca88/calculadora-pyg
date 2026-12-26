@@ -1,18 +1,18 @@
 import type { Page } from '@playwright/test';
-import { test, expect, fulfillJson, enterAmount, haveWallets, waitForRates, REFERENCE_PYG } from './helpers';
+import { test, expect, fulfillJson, enterAmount, haveWallets, openMoreOptions, waitForRates, winners, REFERENCE_PYG } from './helpers';
 
 /** The shop's own rate takes part in "Más barato" like any other method. */
 
 const SHOP = 'Efectivo USD (tasa del local)';
 const rateField = (page: Page) => page.getByLabel('Tasa del local (opcional)');
-const cheapest = (page: Page) => page.locator('.cheapest-card > *');
-const winners = (page: Page) => page.locator('.payment-card.cheapest .payment-card-title');
+const values = (page: Page) => page.locator('.payment-card-value');
 
 const open = async (page: Page, compra = REFERENCE_PYG.rate.compra) => {
   await page.route('**/api/pyg-rates', fulfillJson({ ...REFERENCE_PYG, rate: { ...REFERENCE_PYG.rate, compra, venta: compra + 280 } }));
   await page.goto('/');
   await waitForRates(page);
   await enterAmount(page, '550000');
+  await openMoreOptions(page);
 };
 
 /**
@@ -21,14 +21,15 @@ const open = async (page: Page, compra = REFERENCE_PYG.rate.compra) => {
  */
 test('a shop at ₲5.900 wins over a house that buys at ₲5.460', { tag: '@sanity' }, async ({ page }) => {
   await open(page, 5460);
-  await expect(cheapest(page)).toHaveText(['⭐ Más barato', 'Efectivo USD · U$D 100,73', '≈ AR$166.712']);
+  await expect(winners(page)).toHaveText(['Efectivo USD']);
 
   await rateField(page).fill('5900');
-  await expect(cheapest(page)).toHaveText(['⭐ Más barato', `${SHOP} · U$D 93,22`, '≈ AR$154.280']);
   await expect(winners(page)).toHaveText([SHOP]);
   const card = page.locator('.payment-card').last();
-  await expect(card.locator('.payment-card-value')).toHaveText('U$D 93,22');
-  await expect(card.locator('.payment-card-label')).toHaveText('Tasa del local ₲5.900 · ≈ AR$154.279,66');
+  await expect(card.locator('.payment-card-value')).toHaveText('AR$154.279,66');
+  await expect(card.locator('.payment-card-label')).toHaveText('Tasa del local ₲5.900 · a dólar oficial');
+  // The dollars at the top stay the house's: ₲550.000 ÷ 5.460.
+  await expect(page.locator('.result-box-value').first()).toHaveText('100,73');
 });
 
 /** ...and loses against one that buys at ₲6.000: the same dollars buy less. */
@@ -36,7 +37,6 @@ test('a shop at ₲5.900 loses to a house that buys at ₲6.000', async ({ page 
   await open(page, 6000);
   await rateField(page).fill('5900');
   await expect(page.locator('.payment-card')).toHaveCount(3);
-  await expect(cheapest(page)).toHaveText(['⭐ Más barato', 'Efectivo USD · U$D 91,67', '≈ AR$151.708']);
   await expect(winners(page)).toHaveText(['Efectivo USD']);
 });
 
@@ -57,7 +57,6 @@ test('the shop also competes with a calibrated DollarApp', async ({ page }) => {
 test('same rate as the house pays (₲5.900 on 26/12/2026) → both are shown as cheapest', async ({ page }) => {
   await open(page);
   await rateField(page).fill('5900');
-  await expect(cheapest(page).nth(1)).toHaveText(`Efectivo USD y ${SHOP} · U$D 93,22`);
   await expect(winners(page)).toHaveText(['Efectivo USD', SHOP]);
 });
 
@@ -83,9 +82,12 @@ for (const width of [298, 320, 390]) {
     for (const amount of ['550000', '999999999']) {
       await enterAmount(page, amount);
       await expect(winners(page)).toHaveText([SHOP]);
-      const lines = await page.locator('.cheapest-card-amount, .cheapest-card-ars').evaluateAll((els) =>
-        els.map((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight))));
-      expect(lines, amount).toEqual([1, 1]);
+      const lines = await values(page).evaluateAll((els) => els.map((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getClientRects().length;
+      }));
+      expect(lines, amount).toEqual([1, 1, 1]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     }
   });
@@ -105,10 +107,8 @@ test('typical tourist: every method without IVA, Wallbit wins', { tag: '@sanity'
   await page.getByRole('switch', { name: 'Descuento turista (sin IVA)' }).click();
 
   await expect(page.locator('.payment-card-title')).toHaveText(['Tarjeta banco argentino', 'Mercado Pago', 'Wallbit', 'Efectivo USD', SHOP]);
-  await expect(page.locator('.payment-card-value')).toHaveText(['AR$174.069,58', 'AR$174.069,58', 'U$D 82,52', 'U$D 84,75', 'U$D 84,75']);
-  await expect(page.locator('.payment-card-label').nth(2)).toContainText('≈ AR$136.577,67');
-  await expect(page.locator('.payment-card-label').last()).toHaveText('Tasa del local ₲5.900 · ≈ AR$140.254,24 · sin IVA');
-  await expect(cheapest(page)).toHaveText(['⭐ Más barato · sin IVA', 'Wallbit · U$D 82,52', '≈ AR$136.578']);
+  await expect(page.locator('.payment-card-value')).toHaveText(['AR$174.069,58', 'AR$174.069,58', 'AR$136.577,67', 'U$D 84,75', 'AR$140.254,24']);
+  await expect(page.locator('.payment-card-label').last()).toHaveText('Tasa del local ₲5.900 · a dólar oficial · sin IVA');
   await expect(winners(page)).toHaveText(['Wallbit']);
 
   // Where it turns around: the shop has to beat Wallbit's rate.
@@ -125,6 +125,6 @@ test('typical tourist who calibrated Wallbit at ₲6.250: it wins by more', asyn
   await open(page);
   await rateField(page).fill('5900');
   await page.getByRole('switch', { name: 'Descuento turista (sin IVA)' }).click();
-  await expect(page.locator('.payment-card-value')).toHaveText(['AR$174.069,58', 'AR$174.069,58', 'U$D 80,00', 'U$D 84,75', 'U$D 84,75']);
-  await expect(cheapest(page)).toHaveText(['⭐ Más barato · sin IVA', 'Wallbit · U$D 80,00', '≈ AR$132.400']);
+  await expect(page.locator('.payment-card-value')).toHaveText(['AR$174.069,58', 'AR$174.069,58', 'AR$132.400,00', 'U$D 84,75', 'AR$140.254,24']);
+  await expect(winners(page)).toHaveText(['Wallbit']);
 });

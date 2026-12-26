@@ -1,10 +1,9 @@
 import type { Page } from '@playwright/test';
-import { test, expect, enterAmount, openMyWallets, waitForRates } from './helpers';
+import { test, expect, enterAmount, openMyWallets, waitForRates, winners } from './helpers';
 
 /** "Mis billeteras": only the marked wallets are shown, and all of them compete. */
 
 const titles = (page: Page) => page.locator('.payment-card-title');
-const cheapest = (page: Page) => page.locator('.cheapest-card > *');
 const wallet = (page: Page, name: string) => page.locator('.my-wallets').getByRole('checkbox', { name, exact: true });
 
 const open = async (page: Page) => {
@@ -17,9 +16,9 @@ test('none marked: no wallet card, only the bank card and cash', { tag: '@sanity
   await open(page);
   await expect(titles(page)).toHaveText(['Tarjeta banco argentino', 'Efectivo USD']);
   await expect(page.locator('.payment-card-value')).toHaveText(['AR$191.476,54', 'U$D 93,22']);
-  await expect(cheapest(page)).toHaveText(['⭐ Más barato', 'Efectivo USD · U$D 93,22', '≈ AR$154.280']);
+  await expect(winners(page)).toHaveText(['Efectivo USD']);
 
-  await expect(page.locator('.wallets-toggle')).toContainText('Marcá las que tenés para compararlas');
+  await expect(page.getByRole('button', { name: /Mis billeteras/ })).toContainText('Marcá las que tenés para compararlas');
   await openMyWallets(page);
   for (const box of await page.locator('.my-wallets').getByRole('checkbox').all()) await expect(box).not.toBeChecked();
   await expect(page.locator('.my-wallets .check-row')).toHaveText(['Mercado Pago', 'ARQ / DollarApp', 'Payoneer', 'Wallbit']);
@@ -30,13 +29,13 @@ test('one marked: its card appears, competes, and is remembered until unmarked',
   await openMyWallets(page);
   await wallet(page, 'Wallbit').check();
   await expect(titles(page)).toHaveText(['Tarjeta banco argentino', 'Wallbit', 'Efectivo USD']);
-  await expect(page.locator('.payment-card-value')).toHaveText(['AR$191.476,54', 'U$D 90,78', 'U$D 93,22']);
-  await expect(cheapest(page)).toHaveText(['⭐ Más barato', 'Wallbit · U$D 90,78', '≈ AR$150.235']);
+  await expect(page.locator('.payment-card-value')).toHaveText(['AR$191.476,54', 'AR$150.235,44', 'U$D 93,22']);
+  await expect(winners(page)).toHaveText(['Wallbit']);
 
   await page.reload();
   await waitForRates(page);
   await expect(titles(page)).toHaveText(['Tarjeta banco argentino', 'Wallbit', 'Efectivo USD']);
-  await expect(page.locator('.wallets-toggle')).toContainText('Wallbit');
+  await expect(page.getByRole('button', { name: /Mis billeteras/ })).toContainText('Wallbit');
 
   await openMyWallets(page);
   await wallet(page, 'Wallbit').uncheck();
@@ -52,18 +51,18 @@ test('two marked: Payoneer and Wallbit compete with each other', { tag: '@sanity
   await wallet(page, 'Wallbit').check();
   await wallet(page, 'Payoneer').check();
   await expect(titles(page)).toHaveText(['Tarjeta banco argentino', 'Payoneer', 'Wallbit', 'Efectivo USD']);
-  await expect(page.locator('.payment-card-value')).toHaveText(['AR$191.476,54', 'AR$149.940,86', 'U$D 90,78', 'U$D 93,22']);
+  await expect(page.locator('.payment-card-value')).toHaveText(['AR$191.476,54', 'AR$149.940,86', 'AR$150.235,44', 'U$D 93,22']);
   // Payoneer adds 1,8% to the same rate Wallbit's estimate adds 2% to.
-  await expect(cheapest(page)).toHaveText(['⭐ Más barato', 'Payoneer · AR$149.940,86']);
+  await expect(winners(page)).toHaveText(['Payoneer']);
 
-  // A real purchase at ₲6.250 per dollar turns it around: U$D 88,00 = AR$145.640.
+  // A real purchase at ₲6.250 per dollar turns it around: U$D 88,00.
   const calib = page.locator('#calib-wallbit');
   await calib.getByRole('button', { name: /Registrar operación real/ }).click();
   await calib.getByPlaceholder('Monto pagado en Gs').fill('100000');
   await calib.getByPlaceholder('USD debitados en la app').fill('16');
   await calib.getByRole('button', { name: 'Guardar tasa' }).click();
-  await expect(cheapest(page)).toHaveText(['⭐ Más barato', 'Wallbit · U$D 88,00', '≈ AR$145.640']);
-  await expect(page.locator('.payment-card.cheapest .payment-card-title')).toHaveText(['Wallbit']);
+  await expect(winners(page)).toHaveText(['Wallbit']);
+  await expect(page.locator('.payment-card-value').nth(2)).toHaveText('AR$145.640,00');
 });
 
 /** What the version before 26/12/2026 left on the phone, there only on the first open. */
@@ -85,7 +84,7 @@ for (const [old, name] of [['payoneer', 'Payoneer'], ['arq', 'ARQ / DollarApp']]
     await waitForRates(page);
     await expect(page.locator('#pyg-display')).toHaveValue('550.000');
     await expect(titles(page)).toHaveText(mine);
-    await expect(page.locator('.wallets-toggle')).toContainText(name);
+    await expect(page.getByRole('button', { name: /Mis billeteras/ })).toContainText(name);
     await page.reload();
     await waitForRates(page);
     await expect(titles(page)).toHaveText(mine);
@@ -107,9 +106,10 @@ test('unmarking a wallet keeps its calibration', async ({ page }) => {
   await expect(page.locator('.payment-card')).toHaveCount(2); // calibrated isn't marked
   for (let i = 0; i < 2; i++) {
     await wallet(page, 'Wallbit').check();
-    await expect(cheapest(page).nth(1)).toHaveText('Wallbit · U$D 88,00');
+    await expect(page.locator('.payment-card-value').nth(1)).toHaveText('AR$145.640,00');
+    await expect(winners(page)).toHaveText(['Wallbit']);
     await wallet(page, 'Wallbit').uncheck();
-    await expect(cheapest(page).nth(1)).toHaveText('Efectivo USD · U$D 93,22');
+    await expect(winners(page)).toHaveText(['Efectivo USD']);
   }
 });
 

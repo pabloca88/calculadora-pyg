@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, RATE_OK, fulfillJson, enterAmount, expectFitsViewport } from './helpers';
+import { test, expect, RATE_OK, fulfillJson, enterAmount, expectFitsViewport, openMoreOptions } from './helpers';
 
 /**
  * Quality checks for the external review: error states never render
@@ -56,7 +56,7 @@ test.describe('error states', () => {
     await page.goto('/');
     await enterAmount(page, '550000');
 
-    await expect(page.locator('.result-box').first().locator('.result-box-value')).toHaveText('96,49', { timeout: 15000 });
+    await expect(page.locator('.result-box').first().locator('.result-box-value')).toHaveText('98,21', { timeout: 15000 });
     await expect(page.locator('.rate-missing-hint')).toHaveCount(0);
     await expect(page.locator('.ars-status')).toHaveText('Error', { timeout: 15000 });
     await expectNoBrokenNumbers(page);
@@ -113,6 +113,7 @@ test('security headers present and CSP allows both exchange-house iframes', asyn
   expect(headers['x-content-type-options']).toBe('nosniff');
   expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
 
+  await openMoreOptions(page);
   await page.locator('.casa-cambio-header').click();
   await page.locator('.casa-cambio-widget-toggle', { hasText: 'Cambios Chaco' }).click();
   await page.locator('.casa-cambio-widget-toggle', { hasText: 'Maxicambios' }).click();

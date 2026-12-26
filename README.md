@@ -47,8 +47,8 @@ Production: https://calpyg.vercel.app (also https://calculadora-pyg.vercel.app) 
 
 | Decision | Why |
 |---|---|
-| Single reference rate = Chaco **venta** | One house, one number for every card and wallet. |
-| Efectivo USD = the house's **compra** | It is the only method where the user sells dollars; compra is what the house pays for them. Without it the card shows "-"; it never falls back to the venta. |
+| Cards and wallets = Chaco **venta** | One house, one number for every card and wallet. |
+| Efectivo USD = the house's **compra** | It is the only method where the user sells dollars; compra is what the house pays for them. It is also the one dollar value of the page, at the top. Without it the card shows "-"; it never falls back to the venta. |
 | Sanity range 4,000–10,000 Gs for compra and venta, and venta > compra | A regex that drifts onto another currency or row returns plausible-looking numbers; a discarded value (null / HTTP 400) is safer than a wrong one. |
 | No international "market rate" | Shoppers pay the exchange-house rate; a market-rate fallback produced wrong USD amounts. With no rate the UI shows "-" plus a hint to retry or type the shop's rate. |
 | Pushed value is trusted for 3 h | Long enough to cover a missed run or two, short enough that stale data falls back to Maxi. |

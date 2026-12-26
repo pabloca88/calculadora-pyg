@@ -360,10 +360,13 @@ describe('getCheapestMethodIds - resuelve el monto en USD por método', () => {
 
   it('ignora métodos sin monto pero sigue comparando los que sí tienen', () => {
     const getUsdAmount = (methodId: string) => (methodId === 'efectivo-usd' ? 0 : 20);
-    const ids = getCheapestMethodIds(getUsdAmount, arsRates, PAYMENT_METHODS_AR);
+    const methods = [...PAYMENT_METHODS_AR, WALLET_METHODS.payoneer];
+    expect(getCheapestMethodIds(getUsdAmount, arsRates, methods)).toEqual(['payoneer']);
+  });
 
-    expect(ids).not.toContain('efectivo-usd');
-    expect(ids.length).toBeGreaterThan(0);
+  it('con un solo método para comparar no hay "más barato"', () => {
+    const getUsdAmount = (methodId: string) => (methodId === 'efectivo-usd' ? 0 : 20);
+    expect(getCheapestMethodIds(getUsdAmount, arsRates, PAYMENT_METHODS_AR)).toEqual([]);
   });
 });
 

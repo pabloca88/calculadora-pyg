@@ -61,6 +61,13 @@ export const haveWallets = (page: Page, ...ids: WalletId[]) =>
 /** Opens the "Mis billeteras" list, where wallets are marked and calibrated. */
 export const openMyWallets = (page: Page) => page.getByRole('button', { name: /Mis billeteras/ }).click();
 
+/** Opens "Más opciones": shop rate, tourist discount, USD → ARS rates and exchange houses. */
+export const openMoreOptions = (page: Page) => page.getByRole('button', { name: /Más opciones/ }).click();
+
+/** Names of the cards with the "⭐ Más barato" badge. */
+export const winners = (page: Page) =>
+  page.locator('.payment-card').filter({ has: page.locator('.cheapest-badge') }).locator('.payment-card-title');
+
 /**
  * Both rates have answered. They come from two separate requests, so waiting
  * for only one leaves the other's amounts at "-" (NaN once parsed).
@@ -88,6 +95,7 @@ export async function expectFitsViewport(page: Page, width: number) {
 
   // Expand every payment card and the exchange-house section (worst case).
   for (const header of await page.locator('.payment-card-header').all()) await header.click();
+  await openMoreOptions(page);
   await page.locator('.casa-cambio-header').click();
   await openMyWallets(page);
 
@@ -97,7 +105,7 @@ export async function expectFitsViewport(page: Page, width: number) {
   }));
   expect(overflow.scrollWidth, `horizontal scroll at ${width}px`).toBeLessThanOrEqual(overflow.clientWidth);
 
-  const selectors = ['.header', '.header-title-row', '.result-box', '.payment-card', '.shop-rate', '.wallets-toggle', '.calib-section', 'input'];
+  const selectors = ['.header', '.header-title-row', '.answer', '.result-box', '.payment-card', '.shop-rate', '.wallets-toggle', '.calib-section', 'input'];
   for (const selector of selectors) {
     for (const el of await page.locator(selector).all()) {
       if (!(await el.isVisible())) continue;

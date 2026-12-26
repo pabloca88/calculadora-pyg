@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, fulfillJson, enterAmount, haveWallets, openMyWallets } from './helpers';
+import { test, expect, fulfillJson, enterAmount, haveWallets, openMoreOptions, openMyWallets, winners } from './helpers';
 
 /** What the page says about its rates: live, saved, the shop's or missing. */
 
@@ -54,7 +54,7 @@ test.describe('rate status', () => {
     await page.goto('/');
     await enterAmount(page, '550000');
 
-    await expect(box(page, 0).locator('.result-box-value')).toHaveText('89,00');
+    await expect(box(page, 0).locator('.result-box-value')).toHaveText('93,22');
     await expect(box(page, 0).locator('.result-box-label')).toHaveText('🟡 sin conexión · tasa del 17/12 12:05');
     await expect(page.locator('.ars-status')).toHaveText('🟡 sin conexión · tasa del 17/12 12:10');
     for (const i of [1, 2]) await expect(box(page, i).locator('.result-box-label')).toContainText('🟡 del 17/12 12:10');
@@ -97,17 +97,18 @@ test.describe('rate status', () => {
     await page.goto('/');
     await enterAmount(page, '550000');
     await expect(box(page, 0).locator('.result-box-label')).toHaveText('🔴 sin conexión');
-    await page.getByLabel('Tasa del local (opcional)').fill('5900');
-    await expect(box(page, 0).locator('.result-box-value')).toHaveText('93,22');
+    await openMoreOptions(page);
+    await page.getByLabel('Tasa del local (opcional)').fill('5950');
+    await expect(box(page, 0).locator('.result-box-value')).toHaveText('92,44');
     await expect(box(page, 0).locator('.result-box-label')).toHaveText('✏️ tasa del local');
-    await expect(page.locator('.payment-card').last().locator('.payment-card-label')).toHaveText('Tasa del local ₲5.900 · ≈ AR$154.279,66');
-    await expect(page.locator('.cheapest-card')).toContainText('Efectivo USD (tasa del local) · U$D 93,22');
+    await expect(page.locator('.payment-card').last().locator('.payment-card-label')).toHaveText('Tasa del local ₲5.950 · a dólar oficial');
+    await expect(winners(page)).toHaveText(['Efectivo USD (tasa del local)']);
     await expect(page.locator('.payment-card-title')).toHaveText(['Tarjeta banco argentino', 'Efectivo USD (tasa del local)']);
 
     // The house's rate takes over as soon as there is one.
     await page.route('**/api/pyg-rates', fulfillJson(PYG));
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
-    await expect(box(page, 0).locator('.result-box-value')).toHaveText('89,00');
+    await expect(box(page, 0).locator('.result-box-value')).toHaveText('93,22');
     await expect(box(page, 0).locator('.result-box-label')).toHaveText('🟢 en vivo');
   });
 });
@@ -231,18 +232,18 @@ test.describe('Wallbit calibration', () => {
       'Esa operación da ₲62.500 por dólar. Tiene que estar entre ₲4.000 y ₲10.000. Revisá los montos.'
     );
     expect(await stored(page)).toBeNull();
-    await expect(card(page).locator('.payment-card-value')).toHaveText('U$D 90,78');
+    await expect(card(page).locator('.payment-card-value')).toHaveText('AR$150.235,44');
 
     await register(page, '100000', '16');
     await expect(label(page)).toContainText('₲6.250/USD · estimado desde tu calibración del');
-    await expect(card(page).locator('.payment-card-value')).toHaveText('U$D 88,00');
+    await expect(card(page).locator('.payment-card-value')).toHaveText('AR$145.640,00');
     await expect(card(page)).toContainText('Visa · comisión incluida');
     expect(await stored(page, 'pyg_calc_effective_dollarapp')).toBeNull(); // DollarApp's own is untouched
 
     await page.reload();
     await enterAmount(page, '550000');
     await openMyWallets(page);
-    await expect(card(page).locator('.payment-card-value')).toHaveText('U$D 88,00');
+    await expect(card(page).locator('.payment-card-value')).toHaveText('AR$145.640,00');
 
     page.once('dialog', async (dialog) => {
       expect(dialog.message()).toBe('¿Borrar la calibración de Wallbit?');
@@ -259,7 +260,7 @@ test.describe('Wallbit calibration', () => {
     await open(page);
     await expect(calib(page).getByRole('status')).toContainText('fuera de rango');
     await expect(card(page)).toContainText('fuera de rango');
-    await expect(card(page).locator('.payment-card-value')).toHaveText('U$D 90,78');
+    await expect(card(page).locator('.payment-card-value')).toHaveText('AR$150.235,44');
     await expect(card(page).locator('.cheapest-badge')).toBeVisible();
   });
 
@@ -298,9 +299,9 @@ test.describe('no rate at all', () => {
     await page.unrouteAll();
     await mockOnline(page);
     await retry(page).click();
-    await expect(box(page, 0).locator('.result-box-value')).toHaveText('89,00');
+    await expect(box(page, 0).locator('.result-box-value')).toHaveText('93,22');
     await expect(page.locator('.payment-card')).toHaveCount(2);
-    await expect(page.locator('.cheapest-card')).toContainText('Efectivo USD');
+    await expect(winners(page)).toHaveText(['Efectivo USD']);
     await expect(retry(page)).toHaveCount(0);
   });
 
@@ -314,7 +315,7 @@ test.describe('no rate at all', () => {
     await expect(cardsMessage(page)).toHaveText('Cargando la tasa de cambio…');
     await expect(retry(page)).toHaveCount(0);
     release();
-    await expect(box(page, 0).locator('.result-box-value')).toHaveText('89,00');
+    await expect(box(page, 0).locator('.result-box-value')).toHaveText('93,22');
   });
 
   test('only the AR$ rates missing: same button, and it recovers', async ({ page }) => {
@@ -324,12 +325,12 @@ test.describe('no rate at all', () => {
     await enterAmount(page, '550000');
     await expect(page.locator('.ars-missing-hint')).toContainText('Falta la tasa de cambio a pesos');
     await expect(retry(page)).toHaveCount(1);
-    await expect(box(page, 0).locator('.result-box-value')).toHaveText('89,00');
+    await expect(box(page, 0).locator('.result-box-value')).toHaveText('93,22');
 
     await page.unrouteAll();
     await mockOnline(page);
     await retry(page).click();
-    await expect(box(page, 1).locator('.result-box-value')).toHaveText('147.289,64');
+    await expect(box(page, 1).locator('.result-box-value')).toHaveText('154.279,66');
     await expect(retry(page)).toHaveCount(0);
   });
 
@@ -338,6 +339,7 @@ test.describe('no rate at all', () => {
     await page.goto('/');
     await enterAmount(page, '550000');
     await expect(retry(page)).toBeVisible();
+    await openMoreOptions(page);
     const shopRate = page.getByLabel('Tasa del local (opcional)');
     await shopRate.fill('618');
     await expect(cardsMessage(page)).toHaveText('Revisá la tasa del local');

@@ -3,6 +3,7 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: only light; /* "only" also stops browsers that darken pages themselves */
   --primary-blue: #0038A8;
   --primary-red: #CE1126;
   --bg-card: #ffffff;
@@ -143,60 +144,6 @@ label {
   color: var(--text-primary);
   transition: all 0.2s ease;
   min-height: 44px;
-}
-
-/* The answer, right under the amount: which method is cheapest and how much.
-   Three fixed rows. An amount never breaks: if it doesn't fit next to the
-   method it moves whole to its own line, and its "·" is clipped at the left. */
-.cheapest-card {
-  margin-top: 10px;
-  padding: 10px 14px;
-  border: 2px solid #22c98a;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #f0fdf4, #ffffff);
-  container-type: inline-size;
-}
-
-.cheapest-card-label {
-  font-size: max(12px, 0.75rem);
-  font-weight: 700;
-  line-height: 1.3;
-  color: #047857;
-}
-
-.cheapest-card-main {
-  display: flex;
-  flex-wrap: wrap;
-  margin: 2px 0 0 -0.9em;
-  clip-path: inset(0 0 0 0.9em);
-  font-size: min(1.1875rem, 7.3cqi); /* the usual "Efectivo USD · U$D 89,00" fits one row */
-  font-weight: 800;
-  line-height: 1.3;
-  color: #047857;
-}
-
-.cheapest-card-method,
-.cheapest-card-amount {
-  padding-left: 0.9em;
-}
-
-.cheapest-card-amount {
-  position: relative;
-  white-space: nowrap;
-}
-
-.cheapest-card-dot {
-  position: absolute;
-  left: 0.33em;
-}
-
-.cheapest-card-ars {
-  margin-top: 1px;
-  font-size: 0.875rem;
-  font-weight: 500;
-  line-height: 1.35;
-  color: #4b5563;
-  white-space: nowrap;
 }
 
 #pyg-display:focus {
@@ -883,11 +830,16 @@ label {
   gap: 8px;
 }
 
-.result-box {
-  background: #f8fafc;
+/* The answer: one card with the dollars and what they are in pesos. */
+.answer {
   border: 2px solid #e5e7eb;
   border-radius: 14px;
-  padding: 12px 16px;
+  background: #f8fafc;
+  padding: 10px 12px;
+}
+
+.result-box {
+  padding: 4px 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -911,7 +863,7 @@ label {
 }
 
 .result-box-value {
-  font-size: 1.25rem;
+  font-size: 1.1875rem;
   font-weight: 700;
   color: #1a1a2e;
   white-space: nowrap;
@@ -919,10 +871,20 @@ label {
   text-overflow: ellipsis;
 }
 
+.result-box--main .result-box-symbol {
+  font-size: 1.125rem;
+}
+
+.result-box--main .result-box-value {
+  font-size: 1.875rem;
+  line-height: 1.2;
+}
+
 .result-box-label {
-  font-size: 0.625rem;
+  font-size: max(12px, 0.75rem);
   color: #6b7280;
   font-weight: 600;
+  margin-left: auto;
   text-align: right;
   flex-shrink: 0;
 }
@@ -930,8 +892,7 @@ label {
 /* Dated label of a rate that isn't live. */
 .result-box-label--stale {
   max-width: 7.5rem;
-  margin-left: auto;
-  font-size: 0.75rem;
+  font-size: max(12px, 0.75rem);
   line-height: 1.3;
   color: #92400e;
 }
@@ -1095,6 +1056,10 @@ label {
 }
 
 .wallets-section {
+  margin-top: 12px;
+}
+
+.more-options .ars-section {
   margin-top: 12px;
 }
 
