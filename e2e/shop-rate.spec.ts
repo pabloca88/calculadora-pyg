@@ -89,3 +89,33 @@ for (const width of [298, 320, 390]) {
     }
   });
 }
+
+/**
+ * The real Adidas case (26/12/2026): dollars at the shop's ₲5.900 without the
+ * tourist discount, or Wallbit with it, at that day's rates (compra 5.900, venta
+ * 6.180). Wallbit wins twice: its dollar buys about ₲6.059 (6.180 ÷ 1,02) and it
+ * pays ₲500.000 instead of ₲550.000. Together the shop would have to take
+ * dollars at about ₲6.665 (6.059 × 1,1) to match it.
+ */
+test('Adidas: the shop at ₲5.900 in full loses to Wallbit without IVA', { tag: '@sanity' }, async ({ page }) => {
+  await open(page);
+  await page.locator('#wallet-select').selectOption('wallbit');
+  await rateField(page).fill('5900');
+  const wallbit = page.locator('.payment-card').nth(2);
+  const shop = page.locator('.payment-card').last();
+
+  await page.getByRole('switch', { name: 'Descuento turista (sin IVA)' }).click();
+  await expect(wallbit.locator('.payment-card-value')).toHaveText('U$D 82,52');
+  await expect(wallbit.locator('.payment-card-label')).toHaveText('Estimado: ₲6.180 +2% · ≈ AR$136.577,67 · sin IVA');
+  await expect(shop.locator('.payment-card-value')).toHaveText('U$D 93,22');
+  await expect(shop.locator('.payment-card-label')).toHaveText('Tasa del local ₲5.900 · ≈ AR$154.279,66 · sin descuento');
+  await expect(cheapest(page)).toHaveText(['⭐ Más barato · sin IVA', 'Wallbit · U$D 82,52', '≈ AR$136.578']);
+  await expect(winners(page)).toHaveText(['Wallbit']);
+
+  // Where it turns around.
+  await rateField(page).fill('6660');
+  await expect(winners(page)).toHaveText(['Wallbit']);
+  await rateField(page).fill('6670');
+  await expect(winners(page)).toHaveText([SHOP]);
+  await expect(cheapest(page).first()).toHaveText('⭐ Más barato · sin descuento');
+});
