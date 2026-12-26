@@ -246,27 +246,6 @@ test('T16 - Cambiar billetera entre ARQ y Payoneer actualiza la card', async ({ 
 });
 
 // ════════════════════════════════════════════════════════════════════════════
-// GRUPO 5: DESCUENTO TURISTA (la tasa del local está en shop-rate.spec.ts)
-// ════════════════════════════════════════════════════════════════════════════
-
-test('T18 - El descuento turista -10% es calculado correctamente en el expand', async ({ page }) => {
-  await page.goto('/');
-  await waitForRates(page);
-  await enterAmount(page, '100000');
-
-  // Expand first payment card (Tarjeta banco argentino)
-  const firstCard = page.locator('.payment-card').first();
-  await firstCard.locator('.payment-card-header').click();
-
-  // Tourist price should appear
-  const touristLine = firstCard.locator('text=-10%');
-  await expect(touristLine).toBeVisible();
-  const text = (await touristLine.textContent()) ?? '';
-  // Should show a value
-  expect(text).toMatch(/AR\$|U\$D/);
-});
-
-// ════════════════════════════════════════════════════════════════════════════
 // GRUPO 6: REGRESIONES CRÍTICAS
 // ════════════════════════════════════════════════════════════════════════════
 

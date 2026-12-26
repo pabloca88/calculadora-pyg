@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
+import { priceWithoutIva } from '../calculator';
 
 describe('CalPyg - real-world test cases', () => {
   const calcUSD = (pyg: number, rate: number) => pyg / rate;
   const calcARS = (usd: number, arsRate: number) => usd * arsRate;
   const calcTarjeta = (usd: number, oficial: number) => usd * oficial * 1.30;
   const calcBilletera = (usd: number, rate: number, fee = 0) => usd * rate * (1 + fee / 100);
-  const calcTurista = (value: number) => value * 0.9;
 
   const CHACO = 6150;
   const MAXI = 6200;
@@ -57,20 +57,20 @@ describe('CalPyg - real-world test cases', () => {
     });
   });
 
-  describe('TEST 4 - Descuento Turista -10%', () => {
-    const turista = calcTurista(300_000);
+  describe('TEST 4 - Descuento turista (sin IVA)', () => {
+    const turista = priceWithoutIva(300_000);
     const usd = calcUSD(turista, CHACO);
-    it('300000 con -10% = 270000', () => {
-      expect(turista).toBe(270_000);
+    it('300000 sin IVA = 272727', () => {
+      expect(turista).toBeCloseTo(272_727.27, 2);
     });
-    it('Oficial turista: AR$62121.95', () => {
-      expect(calcARS(usd, OFICIAL)).toBeCloseTo(62_121.95, 0);
+    it('Oficial turista: AR$62749.45', () => {
+      expect(calcARS(usd, OFICIAL)).toBeCloseTo(62_749.45, 1);
     });
-    it('Tarjeta turista: AR$80758.54', () => {
-      expect(calcTarjeta(usd, OFICIAL)).toBeCloseTo(80_758.54, 0);
+    it('Tarjeta turista: AR$81574.28', () => {
+      expect(calcTarjeta(usd, OFICIAL)).toBeCloseTo(81_574.28, 1);
     });
-    it('DollarApp turista: AR$64596.29', () => {
-      expect(calcBilletera(usd, DOLLARAPP, 0)).toBeCloseTo(64_596.29, 0);
+    it('DollarApp turista: AR$65248.78', () => {
+      expect(calcBilletera(usd, DOLLARAPP, 0)).toBeCloseTo(65_248.78, 1);
     });
   });
 

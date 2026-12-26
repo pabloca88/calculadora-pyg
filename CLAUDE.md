@@ -85,6 +85,10 @@ cached in memory (30 min). The resolution and the scraping cache live in
   Same 4,000–10,000 range: an out-of-range value stays in the field with a hint
   but is never saved or used. It replaced a typed "Venta USD" and "El local usa
   otra tasa"; what those two saved is deleted on load, never read.
+- **Tourist discount (decided 26/12/2026)** is one switch for the whole page:
+  a sale without IVA, so the price is ÷ 1,1 (`priceWithoutIva`), not −10%. Off on
+  every open, never saved. It scales all methods alike, so it can't change which
+  one is cheapest.
 - **DollarApp estimate (decided 16/11/2026, same rule in the native app):**
   `estimateDollarAppRate` in `src/lib/calculator.ts`. The shipped reference
   (5.991,05 from 28/07/2026) is shown but never competes for "cheapest"

@@ -4,6 +4,7 @@ import {
   hasValidInputs,
   getCheapestMethodIds,
   calcReferenceUsdAmount,
+  priceWithoutIva,
   PAYMENT_METHODS_AR,
   WALLET_METHODS,
 } from '../calculator';
@@ -161,25 +162,11 @@ describe('Calculator - Conversiones PYG → USD → ARS', () => {
     });
   });
 
-  describe('Descuento Turista (-10%)', () => {
-    it('debe aplicar -10% correctamente a Dólar Oficial', () => {
-      const usd = pygAmount / chacoRate;
-      expect(usd * arsOficial * 0.9).toBeCloseTo(41414.63, 1);
-    });
-
-    it('debe aplicar -10% correctamente a Dólar Tarjeta', () => {
-      const usd = pygAmount / chacoRate;
-      expect(usd * arsTarjeta * 0.9).toBeCloseTo(53839.03, 1);
-    });
-
-    it('debe aplicar -10% correctamente a Billetera', () => {
-      const usd = pygAmount / chacoRate;
-      expect(usd * arsCustom * 0.9).toBeCloseTo(43170.73, 1);
-    });
-
-    it('debe aplicar -10% correctamente a USD', () => {
-      const usd = pygAmount / chacoRate;
-      expect(usd * 0.9).toBeCloseTo(29.27, 2);
+  describe('Descuento turista (sin IVA)', () => {
+    it('saca el IVA incluido en el precio: ÷ 1,1, no −10%', () => {
+      expect(priceWithoutIva(550_000)).toBeCloseTo(500_000, 6);
+      expect(priceWithoutIva(pygAmount)).toBeCloseTo(pygAmount * (1 - 0.090909), 0);
+      expect(priceWithoutIva(0)).toBe(0);
     });
   });
 

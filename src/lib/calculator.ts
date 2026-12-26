@@ -81,6 +81,12 @@ export function calcReferenceUsdAmount(
 }
 
 /**
+ * Tourist discount = a sale without IVA. Paraguay's 10% IVA is already inside
+ * the price, so taking it out is ÷ 1,1 (−9,09%), not −10%.
+ */
+export const priceWithoutIva = (pygAmount: number): number => pygAmount / 1.1;
+
+/**
  * Valida si hay datos suficientes para calcular
  */
 export const hasValidInputs = (

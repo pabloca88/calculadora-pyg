@@ -17,6 +17,7 @@ import {
   dollarAppRateLabel,
   estimateDollarAppRate,
   getCheapestMethodIds,
+  priceWithoutIva,
 } from '@/lib/calculator';
 import { isRateInRange } from '@/lib/pygScraping';
 import { parseShopRate } from '@/lib/shopRate';
@@ -57,6 +58,9 @@ export default function Page() {
   } = useCalculator();
 
   const [isRetrying, setIsRetrying] = useState(false);
+  // Off every time the app opens: a forgotten discount would make a price in the
+  // next shop look cheaper than it is.
+  const [isTouristPrice, setIsTouristPrice] = useState(false);
 
   // Offline a retry fails at once: "Reintentando…" stays at least half a second
   // so the tap visibly did something.
@@ -75,7 +79,8 @@ export default function Page() {
   const handleAmountChange = (value: string) => setPygAmount(formatNumber(value));
 
   const pygAmountRaw = parseNumber(pygAmount);
-  const hasTouristDiscount = pygAmountRaw > 0;
+  // What is really paid: every amount on the page starts from this one.
+  const pygToPay = isTouristPrice ? priceWithoutIva(pygAmountRaw) : pygAmountRaw;
 
   // Tasa única de referencia: VENTA de la casa de cambio (Cambios Chaco, o
   // Maxicambios si Chaco no respondió) vía /api/pyg-rates. No international
@@ -93,20 +98,20 @@ export default function Page() {
   // Base para el recuadro U$D principal y todo lo que deriva de él (Dólar
   // Oficial, Tarjeta +30%) — y también para Efectivo USD
   // y las tarjetas/billeteras sin tasa propia, que usan la misma referencia.
-  const usdAmount = calcReferenceUsdAmount(pygAmountRaw, referenceVenta) ?? 0;
+  const usdAmount = calcReferenceUsdAmount(pygToPay, referenceVenta) ?? 0;
   const hasAmount = usdAmount > 0;
 
   const oficialARS = hasAmount && arsRates.oficial ? usdAmount * arsRates.oficial : null;
   const tarjetaARS = hasAmount && arsRates.tarjeta ? usdAmount * arsRates.tarjeta : null;
 
-  const shopUsdAmount = calcReferenceUsdAmount(pygAmountRaw, shopRateValue) ?? 0;
+  const shopUsdAmount = calcReferenceUsdAmount(pygToPay, shopRateValue) ?? 0;
 
   // ARQ / DollarApp: the only method with its own rate. Without a user
   // calibration the shipped reference value is shown but never competes for
   // "cheapest"; a calibration follows the market (see estimateDollarAppRate).
   const dollarApp = estimateDollarAppRate(dollarAppCalibration, houseVenta);
   const usdAmountArq =
-    pygAmountRaw > 0 && dollarApp.rate > 0 ? pygAmountRaw / dollarApp.rate : 0;
+    pygToPay > 0 && dollarApp.rate > 0 ? pygToPay / dollarApp.rate : 0;
 
   const handleSaveCalibration = () => {
     const pygPaid = parseNumber(calibGs);
@@ -237,7 +242,7 @@ export default function Page() {
           </div>
           {cheapestMain && (
             <div className="cheapest-card">
-              <p className="cheapest-card-label">⭐ Más barato</p>
+              <p className="cheapest-card-label">⭐ Más barato{isTouristPrice && ' · sin IVA'}</p>
               <p className="cheapest-card-main">
                 <span className="cheapest-card-method">{cheapestMethods.map((m) => m.name).join(' y ')}</span>{' '}
                 <span className="cheapest-card-amount">
@@ -346,6 +351,24 @@ export default function Page() {
               </p>
             )}
           </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={isTouristPrice}
+            className="tourist-switch"
+            onClick={() => setIsTouristPrice(!isTouristPrice)}
+          >
+            <span className="tourist-switch-text">
+              <span className="tourist-switch-title">Descuento turista (sin IVA)</span>
+              <span className="tourist-switch-detail">
+                {isTouristPrice && pygAmountRaw > 0
+                  ? `₲${pygAmount} → ₲${Math.round(pygToPay).toLocaleString('es-PY')} en todos los métodos`
+                  : 'Precio ÷ 1,1 en todos los métodos. Preguntá si el local lo hace.'}
+              </span>
+            </span>
+            <span className="tourist-switch-track" aria-hidden="true" />
+          </button>
         </div>
 
         <div className="divider" />
@@ -367,7 +390,6 @@ export default function Page() {
                 : arsRatesForPayment && methodUsdAmount
                   ? calcPaymentMethod(method, methodUsdAmount, arsRatesForPayment)
                   : null;
-              const touristValue = rawValue != null ? rawValue * 0.9 : null;
 
               const feeLabel = method.fee > 0 ? `+${method.fee}%` : '0% comisión';
               const networkFeeLabel = method.network ? `${method.network} · ${feeLabel}` : feeLabel;
@@ -384,9 +406,6 @@ export default function Page() {
               const mainValueDisplay = isMarket
                 ? `U$D ${formatCurrency(rawValue)}`
                 : `AR$${formatCurrency(rawValue)}`;
-              const touristValueDisplay = isMarket
-                ? `U$D ${formatCurrency(touristValue)}`
-                : `AR$${formatCurrency(touristValue)}`;
 
               return (
                 <div key={method.id} className={`payment-card ${isCheapest ? 'cheapest' : ''}`}>
@@ -422,11 +441,6 @@ export default function Page() {
                     <div className="payment-expand">
                       <div className="payment-expand-note">ℹ️ {method.note}</div>
                       {method.id === 'efectivo-usd' && renderEfectivoUsdRates()}
-                      {hasTouristDiscount && touristValue != null && (
-                        <div className="payment-expand-tourist">
-                          💰 Con -10% turista: {touristValueDisplay}
-                        </div>
-                      )}
                     </div>
                   )}
                 </div>
