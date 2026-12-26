@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fetchARSRates, getARSStatus, fetchPygExchangeHouseRates, isRateLive, LIVE_MAX_AGE_MS } from '../rates';
+import { fetchARSRates, getARSStatus, fetchPygExchangeHouseRates, isRateLive } from '../rates';
 import * as storage from '../storage';
 
 beforeEach(() => {
@@ -161,9 +161,10 @@ describe('freshness: what may be called "en vivo"', () => {
 
   it('isRateLive: fetched, not from the cache, and under 45 minutes old', () => {
     const now = Date.now();
+    const limit = 45 * 60 * 1000; // written out: comparing with LIVE_MAX_AGE_MS would accept any limit
     expect(isRateLive({ fetchedAt: now, fromCache: false }, now)).toBe(true);
-    expect(isRateLive({ fetchedAt: now - LIVE_MAX_AGE_MS + 1, fromCache: false }, now)).toBe(true);
-    expect(isRateLive({ fetchedAt: now - LIVE_MAX_AGE_MS, fromCache: false }, now)).toBe(false);
+    expect(isRateLive({ fetchedAt: now - limit + 1, fromCache: false }, now)).toBe(true);
+    expect(isRateLive({ fetchedAt: now - limit, fromCache: false }, now)).toBe(false);
     expect(isRateLive({ fetchedAt: now, fromCache: true }, now)).toBe(false);
     expect(isRateLive({ fetchedAt: null, fromCache: false }, now)).toBe(false);
   });
