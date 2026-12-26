@@ -39,7 +39,9 @@ export default function Page() {
     pygHouseRates,
     pygIsLive,
     isHouseRatesLoading,
-    fetchHouseRates,
+    houseRatesTried,
+    arsRatesTried,
+    refreshAll,
     dollarAppCalibration,
     calibrateDollarAppRate,
     isCalibrationIgnored,
@@ -52,12 +54,15 @@ export default function Page() {
     setSelectedWallet,
   } = useCalculator();
 
-  const [isRefreshingHouse, setIsRefreshingHouse] = useState(false);
+  const [isRetrying, setIsRetrying] = useState(false);
 
-  const handleRefreshHouseRate = async () => {
-    setIsRefreshingHouse(true);
-    await fetchHouseRates();
-    setIsRefreshingHouse(false);
+  // Offline a retry fails at once: "Reintentando…" stays at least half a second
+  // so the tap visibly did something.
+  const handleRetry = async () => {
+    if (isRetrying) return;
+    setIsRetrying(true);
+    await Promise.all([refreshAll(), new Promise((resolve) => setTimeout(resolve, 500))]);
+    setIsRetrying(false);
   };
 
   // Casas de cambio de referencia (Fase 3) — el usuario puede sobreescribir
@@ -181,6 +186,13 @@ export default function Page() {
   const arsRatesForPayment = arsRates.oficial && arsRates.tarjeta
     ? { oficial: arsRates.oficial, tarjeta: arsRates.tarjeta }
     : null;
+  // Missing = the first try ended without a rate. Right after the rates load,
+  // chacoRateInput is filled by an effect one render later, so keying off
+  // referenceVenta alone would make the hint flash (layout shift).
+  const isPygRateMissing =
+    !referenceVenta && !pygHouseRates.rate.venta && houseRatesTried && !manualVentaOutOfRange;
+  const isArsRateMissing = !!referenceVenta && !arsRatesForPayment && arsRatesTried;
+
   const tarjetaBancoMethod = PAYMENT_METHODS_AR.find((m) => m.id === 'tarjeta-banco')!;
   const efectivoUsdMethod = PAYMENT_METHODS_AR.find((m) => m.id === 'efectivo-usd')!;
   const walletMethod = WALLET_METHODS[selectedWallet === 'payoneer' ? 'payoneer' : 'arq'];
@@ -206,6 +218,19 @@ export default function Page() {
   const pygRateDate = houseUpdatedAt ?? (pygHouseRates.fetchedAt ? formatParaguayTime(pygHouseRates.fetchedAt) : null);
   const arsStaleDate =
     !arsIsLive && arsFetchedAt && (arsRates.oficial || arsRates.tarjeta) ? formatParaguayTime(arsFetchedAt) : null;
+
+  // aria-disabled instead of disabled: the button keeps the focus while it works.
+  const retryButton = (
+    <button type="button" className="retry-btn" onClick={handleRetry} aria-disabled={isRetrying}>
+      {isRetrying ? 'Reintentando…' : 'Reintentar'}
+    </button>
+  );
+
+  const noAmountMessage = () => {
+    if (!pygAmountRaw) return 'Ingresá un monto en guaraníes para calcular';
+    if (manualVentaOutOfRange) return 'Revisá la venta USD que escribiste más abajo: tiene que estar entre ₲4.000 y ₲10.000';
+    return isPygRateMissing ? 'Falta la tasa de cambio' : 'Cargando la tasa de cambio…';
+  };
 
   const renderEfectivoUsdRates = () => {
     if (!referenceVenta) {
@@ -276,9 +301,7 @@ export default function Page() {
               <span className="result-box-symbol">U$D</span>
               <span className="result-box-value">{hasAmount ? formatCurrency(usdAmount) : '-'}</span>
             </div>
-            {isRefreshingHouse ? (
-              <span className="result-box-label">⏳ actualizando...</span>
-            ) : referenceVenta && chacoManualOverride ? (
+            {referenceVenta && chacoManualOverride ? (
               <span className="result-box-label">✏️ tasa manual</span>
             ) : referenceVenta && pygIsLive ? (
               <span className="result-box-label">🟢 en vivo</span>
@@ -292,28 +315,18 @@ export default function Page() {
             ) : manualVentaOutOfRange ? (
               <span className="result-box-label">⚠️ revisá la venta</span>
             ) : (
-              <span className="result-box-label pyg-refresh-fallback">
-                🔴 sin conexión
-                <button
-                  type="button"
-                  className="pyg-refresh-icon-btn"
-                  onClick={handleRefreshHouseRate}
-                  aria-label="Actualizar tasa"
-                >
-                  🔄
-                </button>
-              </span>
+              <span className="result-box-label">🔴 sin conexión</span>
             )}
           </div>
 
-          {/* Only when the API itself has no rate: right after the rates load,
-              chacoRateInput is filled by an effect one render later, and
-              keying off it alone made this hint flash (layout shift). */}
-          {!referenceVenta && !pygHouseRates.rate.venta && !isHouseRatesLoading && !isRefreshingHouse && (
-            <p className="rate-missing-hint" role="status">
-              No se pudo obtener la tasa de cambio. Tocá 🔄 para reintentar o escribí la venta USD
-              en &quot;Venta USD&quot; más abajo.
-            </p>
+          {isPygRateMissing && (
+            <div className="rate-missing-hint">
+              <p role="status">
+                No se pudo obtener la tasa de cambio. Reintentá o escribí la venta USD en
+                &quot;Venta USD&quot; más abajo.
+              </p>
+              {retryButton}
+            </div>
           )}
 
           <div className="result-box">
@@ -335,6 +348,13 @@ export default function Page() {
               Tarjeta +30%{arsStaleDate && <> <span className="rate-date">🟡 del {arsStaleDate}</span></>}
             </span>
           </div>
+
+          {isArsRateMissing && (
+            <div className="ars-missing-hint">
+              <p role="status">Falta la tasa de cambio a pesos: no se pudo obtener el dólar oficial o tarjeta.</p>
+              {retryButton}
+            </div>
+          )}
 
           <button
             type="button"
@@ -375,7 +395,7 @@ export default function Page() {
         <div className="section-title">¿Cómo vas a pagar?</div>
         {!hasAmount ? (
           <div className="empty-state-mini">
-            Ingresá un monto en guaraníes para calcular
+            {noAmountMessage()}
           </div>
         ) : (
           <div className="results-compact">

@@ -183,3 +183,75 @@ test.describe('DollarApp calibration guard', () => {
     await expect(cashBadge(page)).toBeVisible();
   });
 });
+
+test.describe('no rate at all', () => {
+  const retry = (page: Page) => page.getByRole('button', { name: /^Reintent/ });
+  const cardsMessage = (page: Page) => page.locator('.empty-state-mini');
+
+  test('amount typed: says the rate is missing, and one big "Reintentar" brings it back', async ({ page }) => {
+    await mockOffline(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await expect(retry(page)).toHaveText('Reintentar');
+    await expect(cardsMessage(page)).toHaveText('Ingresá un monto en guaraníes para calcular');
+    await enterAmount(page, '550000');
+    await expect(cardsMessage(page)).toHaveText('Falta la tasa de cambio');
+    await expect(retry(page)).toHaveCount(1);
+    expect((await retry(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+    // Still offline: the tap shows it is working and the button stays there.
+    await retry(page).click();
+    await expect(retry(page)).toHaveText('Reintentando…');
+    await expect(cardsMessage(page)).toHaveText('Falta la tasa de cambio');
+    await expect(retry(page)).toHaveText('Reintentar');
+
+    await page.unrouteAll();
+    await mockOnline(page);
+    await retry(page).click();
+    await expect(box(page, 0).locator('.result-box-value')).toHaveText('89,00');
+    await expect(page.locator('.payment-card')).toHaveCount(4);
+    await expect(page.locator('.cheapest-line')).toContainText('Efectivo USD');
+    await expect(retry(page)).toHaveCount(0);
+  });
+
+  test('while the first request is pending it says "Cargando", not that the rate is missing', async ({ page }) => {
+    await page.route('https://dolarapi.com/**', fulfillJson(ARS));
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    await page.route('**/api/pyg-rates', async (route) => { await gate; await fulfillJson(PYG)(route); });
+    await page.goto('/');
+    await enterAmount(page, '550000');
+    await expect(cardsMessage(page)).toHaveText('Cargando la tasa de cambio…');
+    await expect(retry(page)).toHaveCount(0);
+    release();
+    await expect(box(page, 0).locator('.result-box-value')).toHaveText('89,00');
+  });
+
+  test('only the AR$ rates missing: same button, and it recovers', async ({ page }) => {
+    await page.route('**/api/pyg-rates', fulfillJson(PYG));
+    await page.route('https://dolarapi.com/**', (route) => route.abort('internetdisconnected'));
+    await page.goto('/');
+    await enterAmount(page, '550000');
+    await expect(page.locator('.ars-missing-hint')).toContainText('Falta la tasa de cambio a pesos');
+    await expect(retry(page)).toHaveCount(1);
+    await expect(box(page, 0).locator('.result-box-value')).toHaveText('89,00');
+
+    await page.unrouteAll();
+    await mockOnline(page);
+    await retry(page).click();
+    await expect(box(page, 1).locator('.result-box-value')).toHaveText('147.289,64');
+    await expect(retry(page)).toHaveCount(0);
+  });
+
+  test('a typed venta out of range asks to check it instead of offering a retry', async ({ page }) => {
+    await mockOffline(page);
+    await page.goto('/');
+    await enterAmount(page, '550000');
+    await expect(retry(page)).toBeVisible();
+    await page.locator('.casa-cambio-input-row input').fill('618');
+    await expect(cardsMessage(page)).toContainText('Revisá la venta USD');
+    await expect(retry(page)).toHaveCount(0);
+    await page.locator('.casa-cambio-input-row input').fill('6180');
+    await expect(box(page, 0).locator('.result-box-value')).toHaveText('89,00');
+  });
+});

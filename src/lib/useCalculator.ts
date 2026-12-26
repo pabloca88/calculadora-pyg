@@ -55,6 +55,9 @@ export const useCalculator = () => {
   const [isArsLoading, setIsArsLoading] = useState(true);
   const [pygHouseRates, setPygHouseRates] = useState<PygExchangeHouseRates>(DEFAULT_HOUSE_RATES);
   const [isHouseRatesLoading, setIsHouseRatesLoading] = useState(true);
+  // True once the first try has ended: only then can a rate be called missing.
+  const [houseRatesTried, setHouseRatesTried] = useState(false);
+  const [arsRatesTried, setArsRatesTried] = useState(false);
   // null until the user calibrates DollarApp with a real purchase.
   const [dollarAppCalibration, setDollarAppCalibration] = useState<EffectiveRate | null>(null);
   // A saved calibration outside 4.000–10.000 is ignored, and the page says so.
@@ -101,6 +104,7 @@ export const useCalculator = () => {
     setPygHouseRates(data);
     setNow(Date.now());
     setIsHouseRatesLoading(false);
+    setHouseRatesTried(true);
   }, []);
 
   /** Saves a real purchase as the DollarApp calibration, with the reference
@@ -138,6 +142,7 @@ export const useCalculator = () => {
     setNow(Date.now());
     setIsError(error);
     setIsArsLoading(false);
+    setArsRatesTried(true);
     setArsStatus(getARSStatus(false, error));
   }, []);
 
@@ -163,10 +168,9 @@ export const useCalculator = () => {
     });
   }, [pygAmount, rateChaco, rateCustom, arsRates, selectedFee, feeCustomValue, selectedWallet, selectedExchange]);
 
-  const refreshAll = useCallback(() => {
+  const refreshAll = useCallback(async () => {
     lastRefreshRef.current = Date.now();
-    fetchRates();
-    fetchHouseRates();
+    await Promise.all([fetchRates(), fetchHouseRates()]);
   }, [fetchRates, fetchHouseRates]);
 
   useEffect(() => {
@@ -237,7 +241,9 @@ export const useCalculator = () => {
     pygHouseRates,
     pygIsLive: isRateLive(pygHouseRates, now),
     isHouseRatesLoading,
-    fetchHouseRates,
+    houseRatesTried,
+    arsRatesTried,
+    refreshAll,
     dollarAppCalibration,
     calibrateDollarAppRate,
     isCalibrationIgnored,
