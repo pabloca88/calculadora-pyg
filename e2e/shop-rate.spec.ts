@@ -8,20 +8,20 @@ const rateField = (page: Page) => page.getByLabel('Tasa del local (opcional)');
 const cheapest = (page: Page) => page.locator('.cheapest-card > *');
 const winners = (page: Page) => page.locator('.payment-card.cheapest .payment-card-title');
 
-const open = async (page: Page, venta = REFERENCE_PYG.rate.venta) => {
-  await page.route('**/api/pyg-rates', fulfillJson({ ...REFERENCE_PYG, rate: { ...REFERENCE_PYG.rate, compra: venta - 280, venta } }));
+const open = async (page: Page, compra = REFERENCE_PYG.rate.compra) => {
+  await page.route('**/api/pyg-rates', fulfillJson({ ...REFERENCE_PYG, rate: { ...REFERENCE_PYG.rate, compra, venta: compra + 280 } }));
   await page.goto('/');
   await waitForRates(page);
   await enterAmount(page, '550000');
 };
 
 /**
- * The shop wins when it takes each dollar for more guaraníes than the house:
- * ₲5.900 wins against a house at ₲5.740 (12/10/2026)...
+ * The shop wins when it takes each dollar for more guaraníes than the house
+ * pays for it: ₲5.900 wins against a house that buys at ₲5.460...
  */
-test('Adidas: a shop at ₲5.900 wins over a house at ₲5.740', { tag: '@sanity' }, async ({ page }) => {
-  await open(page, 5740);
-  await expect(cheapest(page)).toHaveText(['⭐ Más barato', 'Efectivo USD · U$D 95,82', '≈ AR$158.580']);
+test('a shop at ₲5.900 wins over a house that buys at ₲5.460', { tag: '@sanity' }, async ({ page }) => {
+  await open(page, 5460);
+  await expect(cheapest(page)).toHaveText(['⭐ Más barato', 'Efectivo USD · U$D 100,73', '≈ AR$166.712']);
 
   await rateField(page).fill('5900');
   await expect(cheapest(page)).toHaveText(['⭐ Más barato', `${SHOP} · U$D 93,22`, '≈ AR$154.280']);
@@ -31,12 +31,12 @@ test('Adidas: a shop at ₲5.900 wins over a house at ₲5.740', { tag: '@sanity
   await expect(card.locator('.payment-card-label')).toHaveText('Tasa del local ₲5.900 · ≈ AR$154.279,66');
 });
 
-/** ...and loses against one at ₲6.180 (26/12/2026): the same dollars buy less. */
-test('Adidas: a shop at ₲5.900 loses to a house at ₲6.180', async ({ page }) => {
-  await open(page);
+/** ...and loses against one that buys at ₲6.000: the same dollars buy less. */
+test('a shop at ₲5.900 loses to a house that buys at ₲6.000', async ({ page }) => {
+  await open(page, 6000);
   await rateField(page).fill('5900');
   await expect(page.locator('.payment-card')).toHaveCount(5);
-  await expect(cheapest(page)).toHaveText(['⭐ Más barato', 'Efectivo USD · U$D 89,00', '≈ AR$147.290']);
+  await expect(cheapest(page)).toHaveText(['⭐ Más barato', 'Efectivo USD · U$D 91,67', '≈ AR$151.708']);
   await expect(winners(page)).toHaveText(['Efectivo USD']);
 });
 
@@ -53,15 +53,15 @@ test('the shop also competes with a calibrated DollarApp', async ({ page }) => {
   await expect(page.locator('.payment-card').nth(2).locator('.payment-card-value')).toHaveText('AR$145.640,00');
 });
 
-test('same rate as the house → both are shown as cheapest', async ({ page }) => {
+test('same rate as the house pays (₲5.900 on 26/12/2026) → both are shown as cheapest', async ({ page }) => {
   await open(page);
-  await rateField(page).fill('6180');
-  await expect(cheapest(page).nth(1)).toHaveText(`Efectivo USD y ${SHOP} · U$D 89,00`);
+  await rateField(page).fill('5900');
+  await expect(cheapest(page).nth(1)).toHaveText(`Efectivo USD y ${SHOP} · U$D 93,22`);
   await expect(winners(page)).toHaveText(['Efectivo USD', SHOP]);
 });
 
 test('clearing the field, or a rate out of range, takes the shop out', async ({ page }) => {
-  await open(page, 5740);
+  await open(page, 5460);
   await rateField(page).fill('5900');
   await expect(winners(page)).toHaveText([SHOP]);
   await rateField(page).fill('59000');
@@ -77,7 +77,7 @@ test('clearing the field, or a rate out of range, takes the shop out', async ({ 
 for (const width of [298, 320, 390]) {
   test(`a winning shop fits at ${width}px without breaking an amount`, async ({ page }) => {
     await page.setViewportSize({ width: width === 298 ? 322 : width, height: 844 }); // 298px card: closed Duo
-    await open(page, 5740);
+    await open(page, 5460);
     await rateField(page).fill('5900');
     for (const amount of ['550000', '999999999']) {
       await enterAmount(page, amount);

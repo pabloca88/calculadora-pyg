@@ -9,8 +9,8 @@ async function waitForEfectivoRateReady(page: Page) {
     .locator('.payment-card-label');
   // El label es neutral ("Venta ₲X") sin importar qué casa respondió
   // (Chaco o, si no hay push, Maxicambios) — lo que importa es que deje de
-  // mostrar "Falta tasa" y tenga el valor de venta (tasa única de referencia).
-  await expect(label).toHaveText(/Venta ₲/, { timeout: 15000 });
+  // mostrar "Falta tasa" y tenga el valor de compra.
+  await expect(label).toHaveText(/Compra ₲/, { timeout: 15000 });
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -183,7 +183,7 @@ test('T13 - La card Tarjeta banco argentino muestra Dólar Tarjeta +30%', async 
   await expect(card).toContainText(/Tarjeta \+30%|Dólar Tarjeta/i);
 });
 
-test('T14 - La card Efectivo USD muestra un label neutral ("Venta ₲X"), nunca Chaco/Maxi ni la tasa de mercado', async ({ page }) => {
+test('T14 - La card Efectivo USD muestra un label neutral ("Compra ₲X"), nunca Chaco/Maxi ni la tasa de mercado', async ({ page }) => {
   // El copy es neutral sin importar qué casa respondió por detrás (Chaco,
   // o Maxi si Cloudflare bloqueó a Chaco) — ese detalle solo vive dentro de
   // "Ver cotizaciones de casas de cambio".
@@ -195,8 +195,8 @@ test('T14 - La card Efectivo USD muestra un label neutral ("Venta ₲X"), nunca 
   await expect(efectivoCard).toBeVisible();
 
   const labelText = (await efectivoCard.locator('.payment-card-label').textContent()) ?? '';
-  expect(labelText).toMatch(/^Venta ₲/);
-  expect(labelText).not.toMatch(/compra/i);
+  expect(labelText).toMatch(/^Compra ₲/);
+  expect(labelText).not.toMatch(/venta/i);
   expect(labelText).not.toMatch(/Chaco|Maxi/i);
 
   // Un solo campo de tasa ("Tasa del local"), siempre visible; la venta de la
@@ -255,8 +255,7 @@ test('T19 - REGRESIÓN: ₲100.000 efectivo NO muestra 17,13 USD (bug viejo)', a
   await waitForEfectivoRateReady(page);
 
   // El bug viejo mostraba U$D 17,13 usando la tasa de mercado (5.836).
-  // Con la tasa VENTA real de Cambios Chaco (~5.500-5.800), el resultado
-  // debe ser distinto (más alto).
+  // Con la tasa COMPRA de la casa el resultado debe ser distinto.
   const efectivoCard = page.locator('.payment-card').filter({ hasText: 'Efectivo USD' });
   const text = (await efectivoCard.textContent()) ?? '';
   const match = text.match(/U\$D\s*([\d]+[,.][\d]+)/);
@@ -276,7 +275,7 @@ test('T19 - REGRESIÓN: ₲100.000 efectivo NO muestra 17,13 USD (bug viejo)', a
 // principal nunca debe filtrar si la tasa vino de Chaco o de Maxi.
 // ════════════════════════════════════════════════════════════════════════════
 
-test('T20 - Label neutral "Venta ₲X" cuando la API reporta source=chaco (sin mencionar Chaco)', async ({ page }) => {
+test('T20 - Label neutral "Compra ₲X" cuando la API reporta source=chaco (sin mencionar Chaco)', async ({ page }) => {
   await page.route('**/api/pyg-rates', (route) =>
     route.fulfill({
       status: 200,
@@ -292,10 +291,10 @@ test('T20 - Label neutral "Venta ₲X" cuando la API reporta source=chaco (sin m
   await page.goto('/');
   await enterAmount(page, '100000');
   const label = page.locator('.payment-card').filter({ hasText: 'Efectivo USD' }).locator('.payment-card-label');
-  await expect(label).toHaveText('Venta ₲5.730', { timeout: 15000 });
+  await expect(label).toHaveText('Compra ₲5.580', { timeout: 15000 });
 });
 
-test('T21 - Label neutral "Venta ₲X" cuando la API reporta source=maxi (sin mencionar Maxi/Chaco)', async ({ page }) => {
+test('T21 - Label neutral "Compra ₲X" cuando la API reporta source=maxi (sin mencionar Maxi/Chaco)', async ({ page }) => {
   await page.route('**/api/pyg-rates', (route) =>
     route.fulfill({
       status: 200,
@@ -314,7 +313,7 @@ test('T21 - Label neutral "Venta ₲X" cuando la API reporta source=maxi (sin me
   const label = page.locator('.payment-card').filter({ hasText: 'Efectivo USD' }).locator('.payment-card-label');
   // Mismo copy que con source=chaco: el fallback a Maxi es invisible para
   // el usuario en la card principal.
-  await expect(label).toHaveText('Venta ₲5.750', { timeout: 15000 });
+  await expect(label).toHaveText('Compra ₲5.500', { timeout: 15000 });
 });
 
 test('T21b - "act." muestra el updatedAt de la casa ("12/10 17:25"), no la hora del fetch', async ({ page }) => {
@@ -341,9 +340,10 @@ test('T21b - "act." muestra el updatedAt de la casa ("12/10 17:25"), no la hora 
 // GRUPO 8: TASA DE REFERENCIA (sin fallback a tasa de mercado)
 // ════════════════════════════════════════════════════════════════════════════
 
-test('T22 - REGRESIÓN: ₲550.000 con venta Chaco ₲5.700 muestra exactamente U$D 96,49 (nunca la compra)', async ({ page }) => {
+test('T22 - REGRESIÓN: ₲550.000 con venta Chaco ₲5.700 muestra U$D 96,49, y Efectivo USD la compra: U$D 98,21', async ({ page }) => {
   // Mockeado para que el resultado sea determinístico. Tasa única de
-  // referencia = VENTA (decidido 13/10/2026): con compra 5.600 daría 98,21.
+  // referencia = VENTA (decidido 13/10/2026); Efectivo USD vende dólares, así
+  // que usa la COMPRA (decidido 26/12/2026).
   await page.route('**/api/pyg-rates', (route) =>
     route.fulfill({
       status: 200,
@@ -363,8 +363,22 @@ test('T22 - REGRESIÓN: ₲550.000 con venta Chaco ₲5.700 muestra exactamente 
   const usdBox = page.locator('.result-box').first();
   await expect(usdBox.locator('.result-box-value')).toHaveText('96,49', { timeout: 15000 });
   await expect(page.locator('.casa-cambio-input-label')).toHaveText('Venta USD ₲5.700 · act. 13/10 17:00');
-  const efectivoLabel = page.locator('.payment-card').filter({ hasText: 'Efectivo USD' }).locator('.payment-card-label');
-  await expect(efectivoLabel).toHaveText('Venta ₲5.700');
+  const efectivo = page.locator('.payment-card').filter({ hasText: 'Efectivo USD' });
+  await expect(efectivo.locator('.payment-card-label')).toHaveText('Compra ₲5.600');
+  await expect(efectivo.locator('.payment-card-value')).toHaveText('U$D 98,21');
+});
+
+test('T22a - Sin tasa de compra, Efectivo USD muestra "-" y no compite (nunca usa la venta)', async ({ page }) => {
+  await page.route('**/api/pyg-rates', fulfillJson({ ...RATE_OK, rate: { ...RATE_OK.rate, compra: null } }));
+  await page.goto('/');
+  await waitForRates(page);
+  await enterAmount(page, '550000');
+
+  const efectivo = page.locator('.payment-card').filter({ hasText: 'Efectivo USD' });
+  await expect(efectivo.locator('.payment-card-value')).toHaveText('U$D -');
+  await expect(efectivo.locator('.payment-card-label')).toHaveText('Falta la tasa de compra');
+  await expect(efectivo.locator('.cheapest-badge')).toHaveCount(0);
+  await expect(page.locator('.result-box-value').first()).toHaveText('96,49');
 });
 
 test('T22b - Las tasas guardadas por los dos campos viejos se descartan (significaban otra cosa)', async ({ page }) => {

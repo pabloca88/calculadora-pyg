@@ -14,7 +14,7 @@ export const RATES_V1_SCHEMA_VERSION = 1;
 export interface PygRateV1 {
   /** The single reference rate (₲ per USD). */
   venta: number;
-  /** Only for validation (venta > compra); never used in a calculation. */
+  /** What the house pays for a dollar bill (the web app's Efectivo USD uses it). */
   compra: number;
   /** The house's own timestamp as ISO 8601 with the Paraguay offset. */
   houseUpdatedAt: string | null;

@@ -72,16 +72,19 @@ cached in memory (30 min). The resolution and the scraping cache live in
 
 ### Calculation
 - **Single reference rate = Chaco VENTA (decided 13/10/2026).** One house, one
-  number: the U$D box, AR$ Oficial, Tarjeta +30%, custom rate, Efectivo USD and
-  the "cheapest" comparison use `rate.venta` (the Maxi fallback uses its venta
-  too). `compra` never enters a calculation and is never a fallback; it is only
-  validated (venta > compra).
+  number: the U$D box, AR$ Oficial, Tarjeta +30% and every card or wallet use
+  `rate.venta` (the Maxi fallback uses its venta too).
+- **Efectivo USD = the house's COMPRA (decided 26/12/2026).** It is the only
+  method where the user sells dollars, and compra is what the house pays for them.
+  `compra` is used nowhere else and is never a fallback: without it that card
+  shows "-" and doesn't compete. The native app still used the venta that day.
 - **"Tasa del local" (decided 26/12/2026)** is the only rate the user can type
   (`src/lib/shopRate.ts`, localStorage `shop_rate_v1`, 12 h). It never replaces
   the house's venta, except when there is no house rate at all, not even a saved
   one: then it stands in as the reference and the page says "✏️ tasa del local".
   It is compared as its own method, "Efectivo USD (tasa del local)" (₲ ÷ shop
-  rate), so it wins only when the shop takes a dollar for more ₲ than the house.
+  rate), so it beats Efectivo USD only when the shop takes a dollar for more ₲
+  than the house's compra.
   Same 4,000–10,000 range: an out-of-range value stays in the field with a hint
   but is never saved or used. It replaced a typed "Venta USD" and "El local usa
   otra tasa"; what those two saved is deleted on load, never read.
@@ -113,8 +116,8 @@ cached in memory (30 min). The resolution and the scraping cache live in
   it needs the steps in "Removing the service worker" below.
 - Sanity everywhere (parsers and push): compra and venta in **4,000–10,000** and
   venta > compra; otherwise discarded (null / 400).
-- Neutral UI: the main card never names Chaco/Maxi and never says "compra":
-  "Venta USD ₲X · act. DD/MM HH:MM" and "Venta ₲X". "act." is the house's own
+- Neutral UI: the main card never names Chaco/Maxi: "Venta USD ₲X · act. DD/MM
+  HH:MM" at the bottom and "Compra ₲X" on Efectivo USD. "act." is the house's own
   `updatedAt`, not the fetch time.
 
 ### iPhone Duo

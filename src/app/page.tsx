@@ -87,6 +87,10 @@ export default function Page() {
   // market rate behind it: without a rate the page shows "-".
   const houseVenta = isRateInRange(pygHouseRates.rate.venta) ? pygHouseRates.rate.venta : null;
 
+  // What the house pays for a dollar bill: only for Efectivo USD, the one method
+  // where the user sells dollars. Without it that card shows "-", never the venta.
+  const houseCompra = isRateInRange(pygHouseRates.rate.compra) ? pygHouseRates.rate.compra : null;
+
   // The shop's own ₲ per dollar. It never replaces the house's rate, except when
   // there is none at all (not even a saved one): then it is the only way to get
   // an amount, and the page says which rate it is using.
@@ -96,14 +100,15 @@ export default function Page() {
   const referenceVenta = isShopRateReference ? shopRateValue : houseVenta;
 
   // Base para el recuadro U$D principal y todo lo que deriva de él (Dólar
-  // Oficial, Tarjeta +30%) — y también para Efectivo USD
-  // y las tarjetas/billeteras sin tasa propia, que usan la misma referencia.
+  // Oficial, Tarjeta +30%) — y también para las tarjetas/billeteras sin tasa
+  // propia, que usan la misma referencia.
   const usdAmount = calcReferenceUsdAmount(pygToPay, referenceVenta) ?? 0;
   const hasAmount = usdAmount > 0;
 
   const oficialARS = hasAmount && arsRates.oficial ? usdAmount * arsRates.oficial : null;
   const tarjetaARS = hasAmount && arsRates.tarjeta ? usdAmount * arsRates.tarjeta : null;
 
+  const cashUsdAmount = calcReferenceUsdAmount(pygToPay, houseCompra) ?? 0;
   const shopUsdAmount = calcReferenceUsdAmount(pygToPay, shopRateValue) ?? 0;
 
   // ARQ / DollarApp: the only method with its own rate. Without a user
@@ -143,12 +148,13 @@ export default function Page() {
 
   const getUsdAmountForMethod = (methodId: string): number => {
     if (methodId === 'arq-dolarapp') return usdAmountArq;
+    if (methodId === 'efectivo-usd') return cashUsdAmount;
     if (methodId === SHOP_RATE_METHOD.id) return shopUsdAmount;
     return usdAmount;
   };
 
   // Fixed order: Tarjeta banco, Mercado Pago, [chosen wallet], cash dollars at the
-  // house's rate and, once typed, at the shop's.
+  // house's compra and, once typed, at the shop's.
   const arsRatesForPayment = arsRates.oficial && arsRates.tarjeta
     ? { oficial: arsRates.oficial, tarjeta: arsRates.tarjeta }
     : null;
@@ -209,7 +215,7 @@ export default function Page() {
   const renderEfectivoUsdRates = () => (
     <div className="conv-expand-row">
       <span className="conv-expand-label">
-        Tasa: venta ₲{houseVenta?.toLocaleString('es-PY')}{houseUpdatedAt ? ` · act. ${houseUpdatedAt}` : ''}
+        Tasa: compra {houseCompra ? `₲${houseCompra.toLocaleString('es-PY')}` : '-'}{houseUpdatedAt ? ` · act. ${houseUpdatedAt}` : ''}
       </span>
     </div>
   );
@@ -397,7 +403,7 @@ export default function Page() {
                 method.id === SHOP_RATE_METHOD.id
                   ? `Tasa del local ₲${shopRate}${arsRates.oficial ? ` · ≈ AR$${formatCurrency(shopUsdAmount * arsRates.oficial)}` : ''}`
                   : method.id === 'efectivo-usd'
-                    ? `Venta ₲${houseVenta?.toLocaleString('es-PY')}`
+                    ? houseCompra ? `Compra ₲${houseCompra.toLocaleString('es-PY')}` : 'Falta la tasa de compra'
                     : method.id === 'arq-dolarapp'
                       ? dollarAppRateLabel(dollarApp)
                       : method.rateType === 'tarjeta' ? 'Dólar Tarjeta +30%' :

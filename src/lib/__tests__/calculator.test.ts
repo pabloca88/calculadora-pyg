@@ -310,7 +310,8 @@ describe('Tasa Personalizada (Custom PYG Rate)', () => {
 // (que es lo que daba dividir por la tasa de mercado). ───
 describe('FIX CRÍTICO - Tasas reales por método de pago', () => {
   const MARKET_RATE = 5836; // tasa de mercado internacional (solo referencia)
-  const CHACO_VENTA = 5700; // tasa real relevada 13/10/2026 17:00
+  const CHACO_VENTA = 5700; // tasa real relevada 13/10/2026 17:00 (compra 5.600)
+  const CHACO_COMPRA = 5600;
   const DOLLARAPP_EFFECTIVE = 5991.05; // reference effective rate (calibrable), see storage.ts
 
   it('Efectivo USD con la tasa de mercado da un resultado incorrecto (bug original)', () => {
@@ -318,9 +319,9 @@ describe('FIX CRÍTICO - Tasas reales por método de pago', () => {
     expect(usdConMercado).toBeCloseTo(17.14, 1);
   });
 
-  it('Efectivo USD con la tasa VENTA real de Cambios Chaco da el resultado correcto', () => {
-    const usdConChaco = 100_000 / CHACO_VENTA;
-    expect(usdConChaco).toBeCloseTo(17.54, 2);
+  it('Efectivo USD usa la COMPRA de la casa: hacen falta más dólares que a la venta', () => {
+    expect(calcReferenceUsdAmount(100_000, CHACO_COMPRA)).toBeCloseTo(17.86, 2);
+    expect(calcReferenceUsdAmount(100_000, CHACO_VENTA)).toBeCloseTo(17.54, 2);
   });
 
   it('ARQ/DollarApp con su tasa efectiva medida da U$D 16,69 para ₲100.000', () => {
@@ -342,7 +343,7 @@ describe('getCheapestMethodIds - resuelve el monto en USD por método', () => {
 
   it('usa la función getUsdAmount para cada método en vez de un único monto compartido', () => {
     const getUsdAmount = (methodId: string) => {
-      if (methodId === 'efectivo-usd') return 17.54; // Chaco venta 5.700
+      if (methodId === 'efectivo-usd') return 17.86; // Chaco compra 5.600
       return 17.13; // tasa de mercado para el resto
     };
 

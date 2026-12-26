@@ -39,11 +39,11 @@ test('winner in dollars: method, U$D amount and its AR$ equivalent, same as its 
   await expect(card(page)).toHaveCount(0); // nothing typed yet
   await enterAmount(page, '550000');
 
-  await expect(rows(page)).toHaveText(['⭐ Más barato', 'Efectivo USD · U$D 89,00', '≈ AR$147.290']);
+  await expect(rows(page)).toHaveText(['⭐ Más barato', 'Efectivo USD · U$D 93,22', '≈ AR$154.280']);
   const winner = page.locator('.payment-card.cheapest');
   await expect(winner).toHaveCount(1);
   await expect(winner).toContainText('Efectivo USD');
-  await expect(winner.locator('.payment-card-value')).toHaveText('U$D 89,00');
+  await expect(winner.locator('.payment-card-value')).toHaveText('U$D 93,22');
 
   const input = (await page.locator('#pyg-display').boundingBox())!;
   const text = (await card(page).boundingBox())!;
@@ -88,12 +88,12 @@ test('closed iPhone Duo (298px card): method and amount share a row', async ({ p
 });
 
 test('a tie shows both methods', async ({ page }) => {
-  // A calibrated DollarApp at exactly the venta costs the same as cash dollars.
+  // A calibrated DollarApp at exactly the compra costs the same as cash dollars.
   await page.addInitScript(() => localStorage.setItem('pyg_calc_effective_dollarapp',
-    JSON.stringify({ rate: 6180, measuredAt: '2026-12-20', ventaAtCalibration: 6180 })));
+    JSON.stringify({ rate: 5900, measuredAt: '2026-12-20', ventaAtCalibration: 6180 })));
   await open(page);
   await enterAmount(page, '550000');
-  await expect(rows(page)).toHaveText(['⭐ Más barato', 'ARQ / DollarApp y Efectivo USD · AR$147.289,64']);
+  await expect(rows(page)).toHaveText(['⭐ Más barato', 'ARQ / DollarApp y Efectivo USD · AR$154.279,66']);
   await expect(page.locator('.payment-card.cheapest')).toHaveCount(2);
 });
 

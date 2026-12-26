@@ -115,15 +115,19 @@ test('live rates: API vs sitio de la fuente reportada vs UI', async ({ page, req
   const label = efectivoCard.locator('.payment-card-label');
 
   let uiVenta: number | null = null;
+  let uiCompra: number | null = null;
   let uiLabelText = '';
   try {
-    // Copy neutral: la card siempre dice "Venta ₲X" (tasa única de
-    // referencia = venta, decidido 13/10/2026), nunca el nombre de la
-    // casa (Chaco/Maxi) — ese detalle vive solo en "Ver cotizaciones".
-    await expect(label).toHaveText(/^Venta ₲/, { timeout: 30000 });
+    // Copy neutral: la card siempre dice "Compra ₲X" (Efectivo USD vende
+    // dólares, decidido 26/12/2026), nunca el nombre de la casa
+    // (Chaco/Maxi) — ese detalle vive solo en "Ver cotizaciones".
+    await expect(label).toHaveText(/^Compra ₲/, { timeout: 30000 });
     uiLabelText = (await label.textContent()) ?? '';
-    const uiMatch = uiLabelText.match(/Venta ₲([\d.]+)/);
-    uiVenta = uiMatch ? parseGs(uiMatch[1]) : null;
+    const uiMatch = uiLabelText.match(/Compra ₲([\d.]+)/);
+    uiCompra = uiMatch ? parseGs(uiMatch[1]) : null;
+    // La venta (tasa de referencia) se lee al pie: "Venta USD ₲X · act. …".
+    const ventaMatch = ((await page.locator('.casa-cambio-input-label').textContent()) ?? '').match(/₲([\d.]+)/);
+    uiVenta = ventaMatch ? parseGs(ventaMatch[1]) : null;
   } catch {
     uiLabelText = (await label.textContent().catch(() => '')) ?? '';
   }
@@ -154,6 +158,7 @@ test('live rates: API vs sitio de la fuente reportada vs UI', async ({ page, req
     apiCompra,
     apiVenta,
     uiVenta,
+    uiCompra,
     uiLabel: uiLabelText,
     siteVsApiDiffGs,
     uiVsApiDiffGs,
@@ -172,7 +177,7 @@ test('live rates: API vs sitio de la fuente reportada vs UI', async ({ page, req
   expect(apiVenta, 'la API devolvió venta null').not.toBeNull();
   expect(apiVenta).toBeGreaterThanOrEqual(4000);
   expect(apiVenta).toBeLessThanOrEqual(10000);
-  // Integridad del dato de la casa (no se usa compra en ningún cálculo).
+  // Integridad del dato de la casa.
   expect(apiVenta, 'venta debe ser mayor que compra').toBeGreaterThan(apiCompra ?? Infinity);
 
   if (businessHours) {
@@ -202,7 +207,8 @@ test('live rates: API vs sitio de la fuente reportada vs UI', async ({ page, req
     ).toBeLessThanOrEqual(MAX_CHACO_MAXI_GAP_PCT);
   }
 
-  expect(uiLabelText, 'el label de Efectivo USD debe decir "Venta"').toMatch(/^Venta ₲/);
+  expect(uiLabelText, 'el label de Efectivo USD debe decir "Compra"').toMatch(/^Compra ₲/);
+  expect(Math.abs((uiCompra ?? 0) - (apiCompra ?? Infinity)), `compra UI ${uiCompra} vs API ${apiCompra}`).toBeLessThanOrEqual(CACHE_TOLERANCE_GS);
   expect(uiVenta, `la UI no muestra ningún valor de venta (label: "${uiLabelText}")`).not.toBeNull();
   expect(uiVsApiDiffGs, `diferencia UI vs API: ${uiVsApiDiffGs} Gs`).toBeLessThanOrEqual(CACHE_TOLERANCE_GS);
 });

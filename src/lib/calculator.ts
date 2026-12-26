@@ -118,7 +118,7 @@ export const PAYMENT_METHODS_AR: PaymentMethod[] = [
     network: null,
     rateType: 'market',
     fee: 0,
-    note: 'Cambiás tus dólares físicos en una casa de cambio paraguaya y pagás en guaraníes.',
+    note: 'Cambiás tus dólares físicos en una casa de cambio paraguaya, a su tasa de compra, y pagás en guaraníes.',
   },
 ];
 
@@ -186,7 +186,7 @@ export function calcPaymentMethod(
 
 /**
  * Compara métodos de pago por su equivalente en ARS. Cada método puede partir
- * de una conversión Gs→USD distinta (ej. Efectivo USD usa la tasa VENTA de
+ * de una conversión Gs→USD distinta (ej. Efectivo USD usa la tasa COMPRA de
  * una casa de cambio, ARQ/DollarApp usa su tasa efectiva medida), por eso el
  * monto en USD se resuelve por método via getUsdAmount en lugar de un único
  * valor compartido.
