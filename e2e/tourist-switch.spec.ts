@@ -2,8 +2,8 @@ import type { Page } from '@playwright/test';
 import { test, expect, fulfillJson, enterAmount, waitForRates, REFERENCE_PYG } from './helpers';
 
 /**
- * One switch takes the IVA (÷ 1,1) out of the price, for the payment methods the
- * shop gives it with: all but dollars at the shop's own rate unless changed.
+ * One switch takes the IVA (÷ 1,1) out of the price for every payment method; one
+ * the shop refuses it with can be unticked.
  */
 
 const tourist = (page: Page) => page.getByRole('switch', { name: 'Descuento turista (sin IVA)' });
@@ -22,7 +22,7 @@ const open = async (page: Page) => {
 const SHOP = 'Efectivo USD (tasa del local)';
 const choice = (page: Page, name: string) => page.getByRole('checkbox', { name, exact: true });
 
-test('one tap discounts every method but the shop rate, and back', async ({ page }) => {
+test('one tap discounts every method, the shop rate included, and back', async ({ page }) => {
   await open(page);
   await expect(tourist(page)).not.toBeChecked();
   await expect(page.getByRole('checkbox')).toHaveCount(0);
@@ -33,32 +33,31 @@ test('one tap discounts every method but the shop rate, and back', async ({ page
   await tourist(page).click();
   await expect(tourist(page)).toBeChecked();
   await expect(tourist(page)).toContainText('₲550.000 → ₲500.000');
-  // ₲500.000 at each method's own rate; the shop still charges ₲550.000.
-  await expect(values(page)).toHaveText(['AR$174.069,58', 'AR$174.069,58', 'AR$138.122,70', 'U$D 84,75', 'U$D 93,22']);
-  const labels = page.locator('.payment-card-label');
-  for (const i of [0, 1, 2, 3]) await expect(labels.nth(i)).toHaveText(/ · sin IVA$/);
-  await expect(labels.nth(4)).toHaveText(/ · sin descuento$/);
+  // ₲500.000 at each method's own rate.
+  await expect(values(page)).toHaveText(['AR$174.069,58', 'AR$174.069,58', 'AR$138.122,70', 'U$D 84,75', 'U$D 84,75']);
+  await expect(page.locator('.payment-card-label')).toHaveText(Array(5).fill(/ · sin IVA$/));
+  for (const box of await page.getByRole('checkbox').all()) await expect(box).toBeChecked();
   await expect(boxes(page)).toHaveText(['80,91', '133.899,68', '174.069,58']);
   await expect(page.locator('.result-box-label')).toHaveText(['🟢 en vivo · sin IVA', 'Dólar Oficial · sin IVA', 'Tarjeta +30% · sin IVA']);
-  await expect(cheapest(page)).toHaveText(['⭐ Más barato · sin IVA', 'Efectivo USD · U$D 84,75', '≈ AR$140.254']);
+  await expect(cheapest(page)).toHaveText(['⭐ Más barato · sin IVA', `Efectivo USD y ${SHOP} · U$D 84,75`, '≈ AR$140.254']);
 
   await tourist(page).click();
   await expect(values(page)).toHaveText(OFF);
   await expect(boxes(page)).toHaveText(['89,00', '147.289,64', '191.476,54']);
 });
 
-test('the discount can change the winner', async ({ page }) => {
-  // The house buys at ₲5.460, so at the full price the shop's ₲5.900 wins...
+test('a shop that refuses it with one method can change the winner', async ({ page }) => {
+  // The house buys at ₲5.460, so the shop's ₲5.900 wins, with or without IVA...
   await page.route('**/api/pyg-rates', fulfillJson({ ...REFERENCE_PYG, rate: { ...REFERENCE_PYG.rate, compra: 5460, venta: 5740 } }));
   await open(page);
   await expect(cheapest(page)).toHaveText(['⭐ Más barato', `${SHOP} · U$D 93,22`, '≈ AR$154.280']);
-  // ...but not against the same purchase without IVA.
   await tourist(page).click();
-  await expect(cheapest(page)).toHaveText(['⭐ Más barato · sin IVA', 'Efectivo USD · U$D 91,58', '≈ AR$151.557']);
-  // A shop that also gives it on its own rate wins again.
-  await choice(page, SHOP).check();
   await expect(cheapest(page)).toHaveText(['⭐ Más barato · sin IVA', `${SHOP} · U$D 84,75`, '≈ AR$140.254']);
-  // And one that gives it with no method at all is back to the full price.
+  // ...but not if it charges the full price to whoever pays in dollars.
+  await choice(page, SHOP).uncheck();
+  await expect(page.locator('.payment-card-label').last()).toHaveText(/ · sin descuento$/);
+  await expect(cheapest(page)).toHaveText(['⭐ Más barato · sin IVA', 'Efectivo USD · U$D 91,58', '≈ AR$151.557']);
+  // One that gives it with no method at all is back to the full price.
   for (const box of await page.getByRole('checkbox').all()) await box.uncheck();
   await expect(cheapest(page)).toHaveText(['⭐ Más barato · sin descuento', `${SHOP} · U$D 93,22`, '≈ AR$154.280']);
 });

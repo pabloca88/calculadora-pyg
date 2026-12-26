@@ -84,8 +84,8 @@ export default function Page() {
   const handleAmountChange = (value: string) => setPygAmount(formatNumber(value));
 
   const pygAmountRaw = parseNumber(pygAmount);
-  // The shop decides which payment methods get the tourist discount, so what is
-  // really paid depends on the method: that is how it can change the cheapest.
+  // Every method gets the tourist discount unless unticked (a shop may refuse it
+  // with one): what is really paid depends on the method.
   const isDiscounted = (methodId: string) => isTouristPrice && hasTouristDiscount(methodId, touristChoices);
   const pygToPay = (methodId: string) => (isDiscounted(methodId) ? priceWithoutIva(pygAmountRaw) : pygAmountRaw);
 

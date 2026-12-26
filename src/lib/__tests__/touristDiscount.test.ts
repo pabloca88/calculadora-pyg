@@ -4,17 +4,16 @@ import { TOURIST_METHODS_KEY, hasTouristDiscount, readTouristChoices, saveTouris
 beforeEach(() => localStorage.clear());
 
 describe('tourist discount per method', () => {
-  it('defaults to every method except dollars at the shop rate', () => {
-    for (const id of ['tarjeta-banco', 'mercado-pago', 'arq-dolarapp', 'payoneer', 'wallbit', 'efectivo-usd']) {
+  it('defaults to every method, dollars at the shop rate included', () => {
+    for (const id of ['tarjeta-banco', 'mercado-pago', 'arq-dolarapp', 'payoneer', 'wallbit', 'efectivo-usd', 'efectivo-local']) {
       expect(hasTouristDiscount(id, {}), id).toBe(true);
     }
-    expect(hasTouristDiscount('efectivo-local', {})).toBe(false);
   });
 
   it('the saved choices win over the default', () => {
-    saveTouristChoices({ 'efectivo-local': true, wallbit: false });
+    saveTouristChoices({ 'efectivo-local': false, wallbit: false });
     const choices = readTouristChoices();
-    expect(hasTouristDiscount('efectivo-local', choices)).toBe(true);
+    expect(hasTouristDiscount('efectivo-local', choices)).toBe(false);
     expect(hasTouristDiscount('wallbit', choices)).toBe(false);
     expect(hasTouristDiscount('payoneer', choices)).toBe(true);
   });

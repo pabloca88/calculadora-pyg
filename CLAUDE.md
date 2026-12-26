@@ -95,11 +95,11 @@ cached in memory (30 min). The resolution and the scraping cache live in
   otra tasa"; what those two saved is deleted on load, never read.
 - **Tourist discount (decided 26/12/2026)** is one switch: a sale without IVA, so
   the price is ÷ 1,1 (`priceWithoutIva`), not −10%. Off on every open, never
-  saved. It applies only to the methods ticked under it, so it can change which
-  one is cheapest (`src/lib/touristDiscount.ts`; the ticks are saved in
-  `tourist_methods_v1`). Default: all but "Tasa del local". The law doesn't settle
-  it: Decreto 2063/2024 exempts sales to non-resident foreigners without a word
-  on how they pay, and shops ask for the document at the till. The three result
+  saved. Every method gets it, "Tasa del local" included: Decreto 2063/2024 ties
+  the exemption to the buyer (a non-resident foreigner) and the shop, not to how
+  they pay. A shop may still refuse it with one method, so each can be unticked
+  (`src/lib/touristDiscount.ts`, saved in `tourist_methods_v1`); only then can the
+  discount change which one is cheapest. The three result
   boxes convert the price without IVA and say so.
 - **DollarApp estimate (decided 16/11/2026, same rule in the native app):**
   `estimateDollarAppRate` in `src/lib/calculator.ts`. The shipped reference
