@@ -189,6 +189,14 @@ export default function Page() {
     ? getCheapestMethodIds(getUsdAmountForMethod, arsRatesForPayment, comparableMethods(paymentCards, dollarApp))
     : [];
 
+  // Same winner as the ⭐ badge, repeated right under the amount. On a tie the
+  // AR$ method's amount is the one shown.
+  const cheapestMethods = paymentCards.filter((m) => cheapestIds.includes(m.id));
+  const cheapestMain = cheapestMethods.find((m) => m.rateType !== 'market') ?? cheapestMethods[0];
+  const cheapestARS = cheapestMain && arsRatesForPayment && cheapestMain.rateType !== 'market'
+    ? calcPaymentMethod(cheapestMain, getUsdAmountForMethod(cheapestMain.id), arsRatesForPayment)
+    : null;
+
   // Fecha/hora de la cotización según la propia casa (no la hora del fetch);
   // el detalle de Chaco/Maxi queda solo dentro de "Ver cotizaciones".
   const houseUpdatedAt = formatHouseUpdatedAt(pygHouseRates.rate.updatedAt);
@@ -245,6 +253,19 @@ export default function Page() {
               onChange={(e) => handleAmountChange(e.target.value)}
             />
           </div>
+          {cheapestMain && (
+            <p className="cheapest-line">
+              Más barato: {cheapestMethods.map((m) => m.name).join(' y ')} ·{' '}
+              {cheapestARS != null ? (
+                <strong>AR${formatCurrency(cheapestARS)}</strong>
+              ) : (
+                <>
+                  <strong>U$D {formatCurrency(getUsdAmountForMethod(cheapestMain.id))}</strong>{' '}
+                  <span className="cheapest-line-ars">≈ AR${formatCurrency(oficialARS)}</span>
+                </>
+              )}
+            </p>
+          )}
         </div>
 
         <div className="divider" />
@@ -347,6 +368,93 @@ export default function Page() {
             </div>
           )}
         </div>
+
+        <div className="divider" />
+
+        {/* ¿Cómo vas a pagar? */}
+        <div className="section-title">¿Cómo vas a pagar?</div>
+        {!hasAmount ? (
+          <div className="empty-state-mini">
+            Ingresá un monto en guaraníes para calcular
+          </div>
+        ) : (
+          <div className="results-compact">
+            {paymentCards.map((method) => {
+              const isCheapest = cheapestIds.includes(method.id);
+              const isMarket = method.rateType === 'market';
+              const methodUsdAmount = getUsdAmountForMethod(method.id);
+              const rawValue = isMarket
+                ? (methodUsdAmount || null)
+                : arsRatesForPayment && methodUsdAmount
+                  ? calcPaymentMethod(method, methodUsdAmount, arsRatesForPayment)
+                  : null;
+              const touristValue = rawValue != null ? rawValue * 0.9 : null;
+
+              const feeLabel = method.fee > 0 ? `+${method.fee}%` : '0% comisión';
+              const networkFeeLabel = method.network ? `${method.network} · ${feeLabel}` : feeLabel;
+              const rateLabel =
+                method.id === 'efectivo-usd'
+                  ? referenceVenta
+                    ? `Venta ₲${referenceVenta.toLocaleString('es-PY')}${chacoManualOverride ? ' (manual)' : ''}`
+                    : 'Falta tasa de cambio ⚠️'
+                  : method.id === 'arq-dolarapp'
+                    ? dollarAppRateLabel(dollarApp)
+                    : method.rateType === 'tarjeta' ? 'Dólar Tarjeta +30%' :
+                      method.fee > 0 ? `Tasa Mastercard +${method.fee}%` : 'Tasa interbancaria';
+
+              const mainValueDisplay = isMarket
+                ? `U$D ${formatCurrency(rawValue)}`
+                : `AR$${formatCurrency(rawValue)}`;
+              const touristValueDisplay = isMarket
+                ? `U$D ${formatCurrency(touristValue)}`
+                : `AR$${formatCurrency(touristValue)}`;
+
+              return (
+                <div key={method.id} className={`payment-card ${isCheapest ? 'cheapest' : ''}`}>
+                  <button
+                    type="button"
+                    className="payment-card-header"
+                    onClick={() => toggleExpansion(method.id)}
+                  >
+                    <div className="payment-card-info">
+                      <div className="payment-card-title-row">
+                        <span className="payment-card-icon">{method.icon}</span>
+                        <span className="payment-card-title">{method.name}</span>
+                        {isCheapest && <span className="cheapest-badge">⭐ Más barato</span>}
+                      </div>
+                      <div className="payment-card-network">{networkFeeLabel}</div>
+                      <div className={`payment-card-value${isMarket ? ' usd' : ''}`}>{mainValueDisplay}</div>
+                      <div className="payment-card-label">{rateLabel}</div>
+                    </div>
+                    <span className="conv-card-chevron">{expansions[method.id] ? '▲' : '▼'}</span>
+                  </button>
+                  {method.id === 'arq-dolarapp' && !dollarApp.competes && (
+                    <button
+                      type="button"
+                      className="pyg-auto-custom-toggle dollarapp-hint-button"
+                      onClick={openDollarAppCalibration}
+                    >
+                      {isCalibrationIgnored
+                        ? '⚠️ Tu calibración está fuera de rango y no se usa. Registrá otra operación'
+                        : `📊 ${DOLLARAPP_CALIBRATE_HINT}`}
+                    </button>
+                  )}
+                  {expansions[method.id] && (
+                    <div className="payment-expand">
+                      <div className="payment-expand-note">ℹ️ {method.note}</div>
+                      {method.id === 'efectivo-usd' && renderEfectivoUsdRates()}
+                      {hasTouristDiscount && touristValue != null && (
+                        <div className="payment-expand-tourist">
+                          💰 Con -10% turista: {touristValueDisplay}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         <div className="divider" />
 
@@ -481,93 +589,6 @@ export default function Page() {
             </div>
           </div>
         </div>
-
-        <div className="divider" />
-
-        {/* ¿Cómo vas a pagar? */}
-        <div className="section-title">¿Cómo vas a pagar?</div>
-        {!hasAmount ? (
-          <div className="empty-state-mini">
-            Ingresá un monto en guaraníes para calcular
-          </div>
-        ) : (
-          <div className="results-compact">
-            {paymentCards.map((method) => {
-              const isCheapest = cheapestIds.includes(method.id);
-              const isMarket = method.rateType === 'market';
-              const methodUsdAmount = getUsdAmountForMethod(method.id);
-              const rawValue = isMarket
-                ? (methodUsdAmount || null)
-                : arsRatesForPayment && methodUsdAmount
-                  ? calcPaymentMethod(method, methodUsdAmount, arsRatesForPayment)
-                  : null;
-              const touristValue = rawValue != null ? rawValue * 0.9 : null;
-
-              const feeLabel = method.fee > 0 ? `+${method.fee}%` : '0% comisión';
-              const networkFeeLabel = method.network ? `${method.network} · ${feeLabel}` : feeLabel;
-              const rateLabel =
-                method.id === 'efectivo-usd'
-                  ? referenceVenta
-                    ? `Venta ₲${referenceVenta.toLocaleString('es-PY')}${chacoManualOverride ? ' (manual)' : ''}`
-                    : 'Falta tasa de cambio ⚠️'
-                  : method.id === 'arq-dolarapp'
-                    ? dollarAppRateLabel(dollarApp)
-                    : method.rateType === 'tarjeta' ? 'Dólar Tarjeta +30%' :
-                      method.fee > 0 ? `Tasa Mastercard +${method.fee}%` : 'Tasa interbancaria';
-
-              const mainValueDisplay = isMarket
-                ? `U$D ${formatCurrency(rawValue)}`
-                : `AR$${formatCurrency(rawValue)}`;
-              const touristValueDisplay = isMarket
-                ? `U$D ${formatCurrency(touristValue)}`
-                : `AR$${formatCurrency(touristValue)}`;
-
-              return (
-                <div key={method.id} className={`payment-card ${isCheapest ? 'cheapest' : ''}`}>
-                  <button
-                    type="button"
-                    className="payment-card-header"
-                    onClick={() => toggleExpansion(method.id)}
-                  >
-                    <div className="payment-card-info">
-                      <div className="payment-card-title-row">
-                        <span className="payment-card-icon">{method.icon}</span>
-                        <span className="payment-card-title">{method.name}</span>
-                        {isCheapest && <span className="cheapest-badge">⭐ Más barato</span>}
-                      </div>
-                      <div className="payment-card-network">{networkFeeLabel}</div>
-                      <div className={`payment-card-value${isMarket ? ' usd' : ''}`}>{mainValueDisplay}</div>
-                      <div className="payment-card-label">{rateLabel}</div>
-                    </div>
-                    <span className="conv-card-chevron">{expansions[method.id] ? '▲' : '▼'}</span>
-                  </button>
-                  {method.id === 'arq-dolarapp' && !dollarApp.competes && (
-                    <button
-                      type="button"
-                      className="pyg-auto-custom-toggle dollarapp-hint-button"
-                      onClick={openDollarAppCalibration}
-                    >
-                      {isCalibrationIgnored
-                        ? '⚠️ Tu calibración está fuera de rango y no se usa. Registrá otra operación'
-                        : `📊 ${DOLLARAPP_CALIBRATE_HINT}`}
-                    </button>
-                  )}
-                  {expansions[method.id] && (
-                    <div className="payment-expand">
-                      <div className="payment-expand-note">ℹ️ {method.note}</div>
-                      {method.id === 'efectivo-usd' && renderEfectivoUsdRates()}
-                      {hasTouristDiscount && touristValue != null && (
-                        <div className="payment-expand-tourist">
-                          💰 Con -10% turista: {touristValueDisplay}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
 
         {/* Tasa automática — fuente (Chaco/Maxi) solo visible en "Ver cotizaciones" */}
         <div className="casa-cambio-section">

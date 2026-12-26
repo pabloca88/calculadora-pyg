@@ -141,6 +141,24 @@ label {
   min-height: 44px;
 }
 
+/* The answer, right under the amount: which method is cheapest and how much. */
+.cheapest-line {
+  margin-top: 8px;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  font-weight: 600;
+  color: #047857;
+}
+
+.cheapest-line strong {
+  font-weight: 800;
+}
+
+.cheapest-line strong,
+.cheapest-line-ars {
+  white-space: nowrap;
+}
+
 #pyg-display:focus {
   outline: none;
   border-color: var(--primary-blue);

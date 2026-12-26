@@ -261,7 +261,7 @@ test('T15 - Badge "⭐ Más barato" aparece en al menos una card', async ({ page
   await waitForArsLoaded(page);
   await enterAmount(page, '100000');
   await page.waitForTimeout(500);
-  const badge = page.locator('text=Más barato').first();
+  const badge = page.locator('.cheapest-badge').first();
   await expect(badge).toBeVisible();
 });
 
