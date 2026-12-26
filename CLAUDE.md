@@ -19,6 +19,7 @@ unless noted. Don't loosen one to make a change pass.
 | Tourist discount assumed by default | Off every time the app opens. |
 | Wallets the user doesn't have shown and compared | Only wallets marked "las tengo". |
 | Cash valued at the venta | Cash uses the compra. |
+| "Compra ₲5.900" read as the price of buying a dollar, so a right number was reported as a bug | Say it from the user's side: "La casa te paga ₲X por dólar". |
 | Layout shifted on the iPhone Duo (closed, open, landscape, after folding) | Centered in every posture, except closed and upright, where the card fills the width next to the strip (`e2e/safe-area.spec.ts`). |
 | Closed iPhone Duo: the 84px strip mirrored on the left, leaving a narrow card | A margin never narrows the card: below 576px wide it is 12px on each side (`e2e/safe-area.spec.ts`). |
 | Title blurred by iOS under the status bar of the installed app | The header starts 32px below the status bar, when there is one on top (`e2e/safe-area.spec.ts`). |
@@ -142,10 +143,14 @@ cached in memory (30 min). The resolution and the scraping cache live in
   fee for paying in another currency on every plan
   (https://www.wallbit.io/en/pricing). UNVERIFIED: Visa's ₲ rate; the venta stands
   in for it.
-- **Efectivo USD = the house's COMPRA (decided 26/12/2026).** It is the only
-  method where the user sells dollars, and compra is what the house pays for them.
+- **Efectivo USD = the house's COMPRA, its BUY rate (decided 26/12/2026):** what
+  the house pays the user per dollar. It is the only method where the user sells
+  dollars. With 5.900/6.180, ₲120.000 is U$D 20,34; the venta's 19,42 would fall
+  ₲5.422 short. The page says "La casa te paga ₲X por dólar", never "Compra ₲X".
   The top of the page repeats it. `compra` is never a fallback, nor is the venta
-  one for it: without it both show "-" and cash doesn't compete. The native app still used the venta that day.
+  one for it: without it both show "-" and cash doesn't compete.
+  **PENDING, not checked:** the native apps (CalPyg-Apple) reportedly still use the
+  SELL rate (venta) for cash, which is wrong. Don't touch them until the owner asks.
 - **"Tasa del local" (decided 26/12/2026)** is the only rate the user can type
   (`src/lib/shopRate.ts`, localStorage `shop_rate_v1`, 12 h). It never replaces
   the house's venta, except when there is no house rate at all, not even a saved
@@ -189,7 +194,8 @@ cached in memory (30 min). The resolution and the scraping cache live in
 - Sanity everywhere (parsers and push): compra and venta in **4,000–10,000** and
   venta > compra; otherwise discarded (null / 400).
 - Neutral UI: the main card never names Chaco/Maxi: "Venta USD ₲X · act. DD/MM
-  HH:MM" in "Más opciones" and "Compra ₲X" on Efectivo USD. "act." is the house's own
+  HH:MM" in "Más opciones" and "La casa te paga ₲X por
+  dólar" on Efectivo USD. "act." is the house's own
   `updatedAt`, not the fetch time.
 
 ### iPhone Duo

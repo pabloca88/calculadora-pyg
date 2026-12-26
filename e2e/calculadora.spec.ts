@@ -7,10 +7,10 @@ async function waitForEfectivoRateReady(page: Page) {
     .locator('.payment-card')
     .filter({ hasText: 'Efectivo USD' })
     .locator('.payment-card-label');
-  // El label es neutral ("Compra ₲X") sin importar qué casa respondió
+  // El label es neutral ("La casa te paga ₲X por dólar") sin importar qué casa respondió
   // (Chaco o, si no hay push, Maxicambios) — lo que importa es que deje de
   // mostrar "Falta tasa" y tenga el valor de compra.
-  await expect(label).toHaveText(/Compra ₲/, { timeout: 15000 });
+  await expect(label).toHaveText(/La casa te paga ₲/, { timeout: 15000 });
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -188,7 +188,7 @@ test('T13 - La card Tarjeta banco argentino muestra Dólar Tarjeta +30%', async 
   await expect(card).toContainText(/Tarjeta \+30%|Dólar Tarjeta/i);
 });
 
-test('T14 - La card Efectivo USD muestra un label neutral ("Compra ₲X"), nunca Chaco/Maxi ni la tasa de mercado', async ({ page }) => {
+test('T14 - La card Efectivo USD muestra un label neutral ("La casa te paga ₲X por dólar"), nunca Chaco/Maxi ni la tasa de mercado', async ({ page }) => {
   // El copy es neutral sin importar qué casa respondió por detrás (Chaco,
   // o Maxi si Cloudflare bloqueó a Chaco) — ese detalle solo vive dentro de
   // "Ver cotizaciones de casas de cambio".
@@ -200,7 +200,7 @@ test('T14 - La card Efectivo USD muestra un label neutral ("Compra ₲X"), nunca
   await expect(efectivoCard).toBeVisible();
 
   const labelText = (await efectivoCard.locator('.payment-card-label').textContent()) ?? '';
-  expect(labelText).toMatch(/^Compra ₲/);
+  expect(labelText).toMatch(/^La casa te paga ₲[\d.]+ por dólar/);
   expect(labelText).not.toMatch(/venta/i);
   expect(labelText).not.toMatch(/Chaco|Maxi/i);
 
@@ -277,7 +277,7 @@ test('T19 - REGRESIÓN: ₲100.000 efectivo NO muestra 17,13 USD (bug viejo)', a
 // principal nunca debe filtrar si la tasa vino de Chaco o de Maxi.
 // ════════════════════════════════════════════════════════════════════════════
 
-test('T20 - Label neutral "Compra ₲X" cuando la API reporta source=chaco (sin mencionar Chaco)', async ({ page }) => {
+test('T20 - Label neutral "La casa te paga ₲X por dólar" cuando la API reporta source=chaco (sin mencionar Chaco)', async ({ page }) => {
   await page.route('**/api/pyg-rates', (route) =>
     route.fulfill({
       status: 200,
@@ -293,10 +293,10 @@ test('T20 - Label neutral "Compra ₲X" cuando la API reporta source=chaco (sin 
   await page.goto('/');
   await enterAmount(page, '100000');
   const label = page.locator('.payment-card').filter({ hasText: 'Efectivo USD' }).locator('.payment-card-label');
-  await expect(label).toHaveText('Compra ₲5.580', { timeout: 15000 });
+  await expect(label).toHaveText('La casa te paga ₲5.580 por dólar', { timeout: 15000 });
 });
 
-test('T21 - Label neutral "Compra ₲X" cuando la API reporta source=maxi (sin mencionar Maxi/Chaco)', async ({ page }) => {
+test('T21 - Label neutral "La casa te paga ₲X por dólar" cuando la API reporta source=maxi (sin mencionar Maxi/Chaco)', async ({ page }) => {
   await page.route('**/api/pyg-rates', (route) =>
     route.fulfill({
       status: 200,
@@ -315,7 +315,7 @@ test('T21 - Label neutral "Compra ₲X" cuando la API reporta source=maxi (sin m
   const label = page.locator('.payment-card').filter({ hasText: 'Efectivo USD' }).locator('.payment-card-label');
   // Mismo copy que con source=chaco: el fallback a Maxi es invisible para
   // el usuario en la card principal.
-  await expect(label).toHaveText('Compra ₲5.500', { timeout: 15000 });
+  await expect(label).toHaveText('La casa te paga ₲5.500 por dólar', { timeout: 15000 });
 });
 
 test('T21b - "act." muestra el updatedAt de la casa ("12/10 17:25"), no la hora del fetch', async ({ page }) => {
@@ -365,7 +365,7 @@ test('T22 - REGRESIÓN: ₲550.000 con compra Chaco ₲5.600 muestra U$D 98,21 a
   await expect(usdBox.locator('.result-box-value')).toHaveText('98,21', { timeout: 15000 });
   await expect(page.locator('.casa-cambio-input-label')).toHaveText('Venta USD ₲5.700 · act. 13/10 17:00');
   const efectivo = page.locator('.payment-card').filter({ hasText: 'Efectivo USD' });
-  await expect(efectivo.locator('.payment-card-label')).toHaveText('Compra ₲5.600');
+  await expect(efectivo.locator('.payment-card-label')).toHaveText('La casa te paga ₲5.600 por dólar');
   await expect(efectivo.locator('.payment-card-value')).toHaveText('U$D 98,21');
 });
 

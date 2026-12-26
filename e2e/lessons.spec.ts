@@ -140,10 +140,29 @@ test('only the wallets marked as "las tengo" are shown and compared', async ({ p
   await expect(winners(page)).toHaveText(['Wallbit']);
 });
 
+test('₲120.000 in cash is U$D 20,34, and the page says it is what the house pays', { tag: '@sanity' }, async ({ page }) => {
+  // Reported as a bug on 26/12/2026: "Compra ₲5.900" read as the price of buying a
+  // dollar, so the venta (6.180, U$D 19,42) looked like the right one. At 5.900,
+  // U$D 19,42 only gets ₲114.578.
+  await open(page);
+  await enterAmount(page, '120000');
+  await expect(page.locator('.answer .result-box-value')).toHaveText(['20,34', '33.661,02', '41.776,70']);
+  const cash = page.locator('.payment-card').filter({ hasText: 'Efectivo USD' });
+  await expect(cash.locator('.payment-card-value')).toHaveText('U$D 20,34');
+  await expect(cash.locator('.payment-card-label')).toHaveText('La casa te paga ₲5.900 por dólar');
+  await cash.locator('.payment-card-header').click();
+  await expect(cash.locator('.payment-expand')).toContainText('La casa te paga ₲5.900 por dólar · act.');
+  await openMoreOptions(page);
+  const text = await page.locator('body').innerText();
+  expect(text).toContain('₲6.180'); // the venta is loaded, just not used for cash
+  expect(text).not.toContain('19,42');
+  expect(text).not.toMatch(/compra\s*₲/i);
+});
+
 test('cash is valued at the compra, never at the venta', async ({ page }) => {
   const cash = page.locator('.payment-card').last();
   await open(page);
-  await expect(cash.locator('.payment-card-label')).toHaveText('Compra ₲5.900');
+  await expect(cash.locator('.payment-card-label')).toHaveText('La casa te paga ₲5.900 por dólar');
   await expect(cash.locator('.payment-card-value')).toHaveText('U$D 93,22'); // the venta gives 89,00
   await page.route('**/api/pyg-rates', fulfillJson({ ...REFERENCE_PYG, rate: { ...REFERENCE_PYG.rate, compra: null } }));
   await page.reload();

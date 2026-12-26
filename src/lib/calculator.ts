@@ -118,7 +118,7 @@ export const PAYMENT_METHODS_AR: PaymentMethod[] = [
     network: null,
     rateType: 'market',
     fee: 0,
-    note: 'Cambiás tus dólares físicos en una casa de cambio paraguaya, a su tasa de compra, y pagás en guaraníes.',
+    note: 'Cambiás tus dólares físicos en una casa de cambio paraguaya, a lo que te paga por dólar, y pagás en guaraníes.',
   },
 ];
 

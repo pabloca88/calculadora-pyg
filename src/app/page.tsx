@@ -199,10 +199,13 @@ export default function Page() {
   const renderArsRate = (rate: number | null) =>
     rate ? <><span className="result-box-symbol">AR$</span>{rate.toLocaleString('es-AR', { minimumFractionDigits: 2 })}</> : '-';
 
+  // Not "Compra": that is the house's side, and it reads as what the user pays for a dollar.
+  const cashRateLabel = houseCompra ? `La casa te paga ₲${houseCompra.toLocaleString('es-PY')} por dólar` : 'Falta la tasa de compra';
+
   const renderEfectivoUsdRates = () => (
     <div className="conv-expand-row">
       <span className="conv-expand-label">
-        Tasa: compra {houseCompra ? `₲${houseCompra.toLocaleString('es-PY')}` : '-'}{houseUpdatedAt ? ` · act. ${houseUpdatedAt}` : ''}
+        {cashRateLabel}{houseUpdatedAt ? ` · act. ${houseUpdatedAt}` : ''}
       </span>
     </div>
   );
@@ -332,7 +335,7 @@ export default function Page() {
                   : method.id === WALLET_METHODS.wallbit.id
                   ? `${walletRateLabel(walletEstimates.wallbit)} · a dólar oficial`
                   : method.id === 'efectivo-usd'
-                    ? houseCompra ? `Compra ₲${houseCompra.toLocaleString('es-PY')}` : 'Falta la tasa de compra'
+                    ? cashRateLabel
                     : method.id === 'arq-dolarapp'
                       ? walletRateLabel(walletEstimates.arq)
                       : method.rateType === 'tarjeta' ? 'Dólar Tarjeta +30%' :

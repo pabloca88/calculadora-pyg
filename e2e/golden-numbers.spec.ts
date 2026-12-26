@@ -11,7 +11,7 @@ import { test, expect, enterAmount, haveWallets, openMoreOptions, waitForRates, 
  * value for the whole page, and Wallbit and the shop's rate went from U$D to AR$.)
  */
 const BANK = ['Tarjeta banco argentino', 'AR$191.476,54', 'Dólar Tarjeta +30%'];
-const CASH = ['Efectivo USD', 'U$D 93,22', 'Compra ₲5.900'];
+const CASH = ['Efectivo USD', 'U$D 93,22', 'La casa te paga ₲5.900 por dólar'];
 const WALLETS = {
   'mercado-pago': ['Mercado Pago', 'AR$191.476,54', 'Dólar Tarjeta +30%'],
   'arq-dolarapp': ['ARQ / DollarApp', 'AR$151.934,97', '₲5.991,05/USD · valor de referencia'],
