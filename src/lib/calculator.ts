@@ -125,7 +125,7 @@ export const PAYMENT_METHODS_AR: PaymentMethod[] = [
 /** Cash dollars paid straight to the shop at its own rate ("Tasa del local"). */
 export const SHOP_RATE_METHOD: PaymentMethod = {
   id: 'efectivo-local',
-  name: 'Efectivo USD (tasa del local)',
+  name: 'Efectivo USD (tasa\u00a0del\u00a0local)', // wraps before "(", never inside
   icon: '🏪',
   network: null,
   rateType: 'market',
