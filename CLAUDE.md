@@ -81,17 +81,20 @@ cached in memory (30 min). The resolution and the scraping cache live in
   `rate.venta` (the Maxi fallback uses its venta too).
 - **"Mis billeteras" (decided 26/12/2026):** Mercado Pago, ARQ/DollarApp, Payoneer
   and Wallbit show only when the user marks them as "las tengo"
-  (`src/lib/wallets.ts`, saved in `my_wallets_v1`). None is marked by default, and
-  what the old one-wallet selector saved is not read. Every marked wallet takes
-  part in "Más barato" (DollarApp once calibrated, see below). The Argentine bank
-  card and cash always show. Unmarking a wallet keeps its calibration.
-- **Wallbit (added 26/12/2026)** is a USD balance, so its card is in U$D. The user calibrates it with a real purchase, like
-  DollarApp: same rules, range and "Borrar calibración", own key
-  (`pyg_calc_effective_wallbit`), fee already inside. Without a calibration it
-  uses venta ÷ 1,02 (`estimateWallbitRate`), labelled "estimado, +2% incluido",
-  and competes. The 2% is Wallbit's published fee for paying in another currency
-  on every plan (https://www.wallbit.io/en/pricing). UNVERIFIED: Visa's ₲ rate;
-  the venta stands in for it.
+  (`src/lib/wallets.ts`, saved in `my_wallets_v1`). A new user starts with none;
+  on the first open after updating, the wallet the old one-wallet selector showed
+  starts marked (DollarApp if it was never touched: the old app saved that default
+  too). Every marked wallet takes part in "Más barato" (DollarApp once calibrated,
+  see below). The Argentine bank card and cash always show. Unmarking a wallet
+  keeps its calibration.
+- **Wallbit (added 26/12/2026)** is a USD balance, so its card is in U$D. The user
+  calibrates it with a real purchase, like DollarApp: same rules, range and
+  "Borrar calibración", own key (`pyg_calc_effective_wallbit`), fee already
+  inside. Without a calibration it uses venta ÷ 1,02 (`estimateWallbitRate`),
+  labelled "estimado, +2% incluido", and competes. The 2% is Wallbit's published
+  fee for paying in another currency on every plan
+  (https://www.wallbit.io/en/pricing). UNVERIFIED: Visa's ₲ rate; the venta stands
+  in for it.
 - **Efectivo USD = the house's COMPRA (decided 26/12/2026).** It is the only
   method where the user sells dollars, and compra is what the house pays for them.
   `compra` is used nowhere else and is never a fallback: without it that card

@@ -27,6 +27,8 @@ export interface SavedCalculatorData {
   customRate: number;
   selectedFee: number | 'custom';
   customFeeValue: string;
+  /** Only in data saved before 26/12/2026; read once by wallets.ts. */
+  selectedWallet?: string;
   selectedExchange?: 'chaco' | 'custom';
   lastSave: string;
 }

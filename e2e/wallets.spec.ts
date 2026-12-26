@@ -14,8 +14,6 @@ const open = async (page: Page) => {
 };
 
 test('none marked: no wallet card, only the bank card and cash', { tag: '@sanity' }, async ({ page }) => {
-  // What the old selector saved is not a "la tengo".
-  await page.addInitScript(() => localStorage.setItem('pyg_calc_v7', JSON.stringify({ selectedWallet: 'payoneer' })));
   await open(page);
   await expect(titles(page)).toHaveText(['Tarjeta banco argentino', 'Efectivo USD']);
   await expect(page.locator('.payment-card-value')).toHaveText(['AR$191.476,54', 'U$D 93,22']);
@@ -67,6 +65,39 @@ test('two marked: Payoneer and Wallbit compete with each other', { tag: '@sanity
   await expect(cheapest(page)).toHaveText(['⭐ Más barato', 'Wallbit · U$D 88,00', '≈ AR$145.640']);
   await expect(page.locator('.payment-card.cheapest .payment-card-title')).toHaveText(['Wallbit']);
 });
+
+/** What the version before 26/12/2026 left on the phone, there only on the first open. */
+const seedOldVersion = (page: Page, selectedWallet: string) =>
+  page.addInitScript((wallet) => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.setItem('pyg_calc_v7', JSON.stringify({
+      amount: 550000, rateChaco: 0, customRate: 0, selectedFee: 0, customFeeValue: '',
+      selectedWallet: wallet, selectedExchange: 'chaco', lastSave: '2026-12-20T12:00:00.000Z',
+    }));
+  }, selectedWallet);
+
+for (const [old, name] of [['payoneer', 'Payoneer'], ['arq', 'ARQ / DollarApp']]) {
+  test(`updating the app: the old selector's ${name} starts marked, and unmarking it lasts`, { tag: '@sanity' }, async ({ page }) => {
+    await seedOldVersion(page, old);
+    const mine = ['Tarjeta banco argentino', name, 'Efectivo USD'];
+    await page.goto('/');
+    await waitForRates(page);
+    await expect(page.locator('#pyg-display')).toHaveValue('550.000');
+    await expect(titles(page)).toHaveText(mine);
+    await expect(page.locator('.wallets-toggle')).toContainText(name);
+    await page.reload();
+    await waitForRates(page);
+    await expect(titles(page)).toHaveText(mine);
+
+    await openMyWallets(page);
+    await expect(wallet(page, name)).toBeChecked();
+    await wallet(page, name).uncheck();
+    await page.reload();
+    await waitForRates(page);
+    await expect(titles(page)).toHaveText(['Tarjeta banco argentino', 'Efectivo USD']);
+  });
+}
 
 test('unmarking a wallet keeps its calibration', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('pyg_calc_effective_wallbit',
