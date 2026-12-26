@@ -13,6 +13,10 @@ const CASH = ['Efectivo USD · U$D 93,22', '≈ AR$154.280'];
 const WALLETS = {
   arq: { card: ['ARQ / DollarApp', 'AR$151.934,97', '₲5.991,05/USD · valor de referencia'], winner: CASH },
   payoneer: { card: ['Payoneer', 'AR$149.940,86', 'Tasa Mastercard +1.8%'], winner: ['Payoneer · AR$149.940,86'] },
+  wallbit: {
+    card: ['Wallbit', 'U$D 90,78', 'Estimado: ₲6.180 +2% · ≈ AR$150.235,44'],
+    winner: ['Wallbit · U$D 90,78', '≈ AR$150.235'],
+  },
 };
 
 for (const [wallet, { card, winner }] of Object.entries(WALLETS)) {

@@ -74,6 +74,11 @@ cached in memory (30 min). The resolution and the scraping cache live in
 - **Single reference rate = Chaco VENTA (decided 13/10/2026).** One house, one
   number: the U$D box, AR$ Oficial, Tarjeta +30% and every card or wallet use
   `rate.venta` (the Maxi fallback uses its venta too).
+- **Wallbit (added 26/12/2026)** is a third wallet in the selector: a USD balance,
+  so its card is in U$D: ₲ ÷ venta × 1,02 (`calcWallbitUsd`). The 2% is Wallbit's
+  published fee for paying in another currency, on every plan
+  (https://www.wallbit.io/en/pricing). UNVERIFIED: Visa's ₲ rate; the venta stands
+  in for it, and the card says "Estimado".
 - **Efectivo USD = the house's COMPRA (decided 26/12/2026).** It is the only
   method where the user sells dollars, and compra is what the house pays for them.
   `compra` is used nowhere else and is never a fallback: without it that card

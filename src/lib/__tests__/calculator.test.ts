@@ -3,7 +3,9 @@ import {
   calculateConversions,
   hasValidInputs,
   getCheapestMethodIds,
+  calcPaymentMethod,
   calcReferenceUsdAmount,
+  calcWallbitUsd,
   priceWithoutIva,
   PAYMENT_METHODS_AR,
   WALLET_METHODS,
@@ -335,6 +337,20 @@ describe('FIX CRÍTICO - Tasas reales por método de pago', () => {
     // Con una tasa venta más baja que la de mercado, el usuario necesita
     // MENOS guaraníes por dólar que sacar, es decir obtiene MÁS dólares.
     expect(usdConChaco).toBeGreaterThan(usdConMercado);
+  });
+});
+
+describe('Wallbit', () => {
+  it('debits the dollars at the reference rate + 2%', () => {
+    expect(calcWallbitUsd(550_000, 6180)).toBeCloseTo(90.78, 2);
+    expect(calcWallbitUsd(550_000, null)).toBeNull();
+  });
+
+  it('is compared in dollars, with the fee counted once', () => {
+    const usd = (id: string) => (id === 'wallbit' ? calcWallbitUsd(550_000, 6180)! : 550_000 / 5900);
+    const cash = PAYMENT_METHODS_AR.find((m) => m.id === 'efectivo-usd')!;
+    expect(getCheapestMethodIds(usd, { oficial: 1655, tarjeta: 2151.5 }, [WALLET_METHODS.wallbit, cash])).toEqual(['wallbit']);
+    expect(calcPaymentMethod(WALLET_METHODS.wallbit, usd('wallbit'), { oficial: 1655, tarjeta: 2151.5 })).toBeCloseTo(90.78, 2);
   });
 });
 

@@ -13,6 +13,7 @@ import {
   DOLLARAPP_CALIBRATE_HINT,
   calcPaymentMethod,
   calcReferenceUsdAmount,
+  calcWallbitUsd,
   comparableMethods,
   dollarAppRateLabel,
   estimateDollarAppRate,
@@ -25,6 +26,7 @@ import { parseShopRate } from '@/lib/shopRate';
 const WALLETS = [
   { value: 'arq', label: 'ARQ / DollarApp' },
   { value: 'payoneer', label: 'Payoneer' },
+  { value: 'wallbit', label: 'Wallbit' },
 ];
 
 export default function Page() {
@@ -148,6 +150,7 @@ export default function Page() {
 
   const getUsdAmountForMethod = (methodId: string): number => {
     if (methodId === 'arq-dolarapp') return usdAmountArq;
+    if (methodId === WALLET_METHODS.wallbit.id) return calcWallbitUsd(pygToPay, referenceVenta) ?? 0;
     if (methodId === 'efectivo-usd') return cashUsdAmount;
     if (methodId === SHOP_RATE_METHOD.id) return shopUsdAmount;
     return usdAmount;
@@ -164,7 +167,8 @@ export default function Page() {
 
   const tarjetaBancoMethod = PAYMENT_METHODS_AR.find((m) => m.id === 'tarjeta-banco')!;
   const efectivoUsdMethod = PAYMENT_METHODS_AR.find((m) => m.id === 'efectivo-usd')!;
-  const walletMethod = WALLET_METHODS[selectedWallet === 'payoneer' ? 'payoneer' : 'arq'];
+  const walletMethod =
+    selectedWallet === 'payoneer' || selectedWallet === 'wallbit' ? WALLET_METHODS[selectedWallet] : WALLET_METHODS.arq;
   const paymentCards = [
     tarjetaBancoMethod,
     MERCADO_PAGO_METHOD,
@@ -399,9 +403,12 @@ export default function Page() {
 
               const feeLabel = method.fee > 0 ? `+${method.fee}%` : '0% comisión';
               const networkFeeLabel = method.network ? `${method.network} · ${feeLabel}` : feeLabel;
+              const inARS = arsRates.oficial ? ` · ≈ AR$${formatCurrency(methodUsdAmount * arsRates.oficial)}` : '';
               const rateLabel =
                 method.id === SHOP_RATE_METHOD.id
-                  ? `Tasa del local ₲${shopRate}${arsRates.oficial ? ` · ≈ AR$${formatCurrency(shopUsdAmount * arsRates.oficial)}` : ''}`
+                  ? `Tasa del local ₲${shopRate}${inARS}`
+                  : method.id === WALLET_METHODS.wallbit.id
+                  ? `Estimado: ₲${referenceVenta?.toLocaleString('es-PY')} +${method.fee}%${inARS}`
                   : method.id === 'efectivo-usd'
                     ? houseCompra ? `Compra ₲${houseCompra.toLocaleString('es-PY')}` : 'Falta la tasa de compra'
                     : method.id === 'arq-dolarapp'

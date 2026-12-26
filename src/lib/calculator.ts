@@ -145,7 +145,7 @@ export const MERCADO_PAGO_METHOD: PaymentMethod = {
 };
 
 // Billetera virtual seleccionable desde el dropdown "Billetera Virtual"
-export const WALLET_METHODS: Record<'arq' | 'payoneer', PaymentMethod> = {
+export const WALLET_METHODS: Record<'arq' | 'payoneer' | 'wallbit', PaymentMethod> = {
   arq: {
     id: 'arq-dolarapp',
     name: 'ARQ / DollarApp',
@@ -164,6 +164,26 @@ export const WALLET_METHODS: Record<'arq' | 'payoneer', PaymentMethod> = {
     fee: 1.8,
     note: 'Usa tasa Mastercard (similar a interbancaria) + 1.8% de comisión por compras en el exterior.',
   },
+  wallbit: {
+    id: 'wallbit',
+    name: 'Wallbit',
+    icon: '💳',
+    network: 'Visa',
+    rateType: 'market', // the balance is in dollars, like cash
+    fee: 2,
+    note: 'Paga con tu saldo en dólares: tasa Visa + 2% por comprar en otra moneda. La tasa Visa del día no es pública para la app, así que la estimamos con la tasa de venta: el débito real puede variar.',
+  },
+};
+
+/**
+ * Dollars Wallbit debits for a purchase in guaraníes: Visa's rate + 2%, the fee
+ * for paying in another currency on every plan (https://www.wallbit.io/en/pricing,
+ * read 26/12/2026). UNVERIFIED: Visa's ₲ rate, which the app can't read; the
+ * house's venta stands in for it, as it does for Payoneer.
+ */
+export const calcWallbitUsd = (pygAmount: number, referenceVenta: number | null): number | null => {
+  const usd = calcReferenceUsdAmount(pygAmount, referenceVenta);
+  return usd === null ? null : usd * (1 + WALLET_METHODS.wallbit.fee / 100);
 };
 
 export function calcPaymentMethod(

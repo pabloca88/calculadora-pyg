@@ -3,7 +3,7 @@
 **Guaraníes → Dólares → Pesos.** A mobile-first PWA for Argentines shopping in
 Paraguay: type a price in guaraníes (₲) and see what it costs in USD and in
 Argentine pesos for each way of paying (Argentine bank card / Mercado Pago at
-"Dólar Tarjeta +30%", ARQ/DollarApp or Payoneer, or cash USD), with the
+"Dólar Tarjeta +30%", ARQ/DollarApp, Payoneer or Wallbit, or cash USD), with the
 cheapest option highlighted.
 
 Production: https://calpyg.vercel.app (also https://calculadora-pyg.vercel.app) · User guide: `/manual.html`

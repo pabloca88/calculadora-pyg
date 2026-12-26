@@ -7,7 +7,7 @@ async function waitForEfectivoRateReady(page: Page) {
     .locator('.payment-card')
     .filter({ hasText: 'Efectivo USD' })
     .locator('.payment-card-label');
-  // El label es neutral ("Venta ₲X") sin importar qué casa respondió
+  // El label es neutral ("Compra ₲X") sin importar qué casa respondió
   // (Chaco o, si no hay push, Maxicambios) — lo que importa es que deje de
   // mostrar "Falta tasa" y tenga el valor de compra.
   await expect(label).toHaveText(/Compra ₲/, { timeout: 15000 });
