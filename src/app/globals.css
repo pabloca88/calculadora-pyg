@@ -154,6 +154,7 @@ label {
   border: 2px solid #22c98a;
   border-radius: 12px;
   background: linear-gradient(135deg, #f0fdf4, #ffffff);
+  container-type: inline-size;
 }
 
 .cheapest-card-label {
@@ -168,7 +169,7 @@ label {
   flex-wrap: wrap;
   margin: 2px 0 0 -0.9em;
   clip-path: inset(0 0 0 0.9em);
-  font-size: 1.1875rem;
+  font-size: min(1.1875rem, 7.3cqi); /* the usual "Efectivo USD · U$D 89,00" fits one row */
   font-weight: 800;
   line-height: 1.3;
   color: #047857;

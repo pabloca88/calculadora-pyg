@@ -76,6 +76,17 @@ test('payment cards come before the USD → ARS rates; a long amount fits at 320
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
+test('closed iPhone Duo (298px card): method and amount share a row', async ({ page }) => {
+  await page.setViewportSize({ width: 382, height: 678 });
+  await open(page);
+  await enterAmount(page, '550000');
+  await page.addStyleTag({ content: ':root { --strip-right: 84px }' });
+  expect((await page.locator('.calculator-body').boundingBox())!.width).toBe(298);
+  const method = (await page.locator('.cheapest-card-method').boundingBox())!;
+  const amount = (await page.locator('.cheapest-card-amount').boundingBox())!;
+  expect(amount.y).toBe(method.y);
+});
+
 test('a tie shows both methods', async ({ page }) => {
   // A calibrated DollarApp at exactly the venta costs the same as cash dollars.
   await page.addInitScript(() => localStorage.setItem('pyg_calc_effective_dollarapp',
