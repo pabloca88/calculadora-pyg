@@ -1,4 +1,5 @@
 import type { ARSRates, SavedCalculatorData, CachedARSData, EffectiveRate } from './types';
+import { isRateInRange } from './pygScraping';
 
 const STORAGE_KEY = 'pyg_calc_v7';
 const STORAGE_KEY_ARS = 'pyg_calc_v7_ars';
@@ -82,13 +83,16 @@ export const saveEffectiveDollarAppRate = (rate: EffectiveRate): void => {
   }
 };
 
-/**
- * The user's own DollarApp calibration, or null if they never measured one
- * (the shipped reference value is then shown but never compared, see
- * estimateDollarAppRate). Calibrations saved before 16/11/2026 have no
- * ventaAtCalibration and load as legacy (unadjusted).
- */
-export const loadDollarAppCalibration = (): EffectiveRate | null => {
+export const clearDollarAppCalibration = (): void => {
+  try {
+    localStorage.removeItem(STORAGE_KEY_EFFECTIVE_DOLLARAPP);
+  } catch (e) {
+    console.error('Error clearing DollarApp calibration:', e);
+  }
+};
+
+/** Whatever well-formed calibration is stored, in range or not. */
+const readStoredCalibration = (): EffectiveRate | null => {
   try {
     const saved = localStorage.getItem(STORAGE_KEY_EFFECTIVE_DOLLARAPP);
     if (!saved) return null;
@@ -103,6 +107,24 @@ export const loadDollarAppCalibration = (): EffectiveRate | null => {
     console.error('Error loading DollarApp calibration:', e);
     return null;
   }
+};
+
+/**
+ * The user's own DollarApp calibration, or null if they never measured one
+ * (the shipped reference value is then shown but never compared, see
+ * estimateDollarAppRate). Calibrations saved before 16/11/2026 have no
+ * ventaAtCalibration and load as legacy (unadjusted). One outside
+ * 4.000–10.000 (a typo saved before the range check existed) is ignored.
+ */
+export const loadDollarAppCalibration = (): EffectiveRate | null => {
+  const stored = readStoredCalibration();
+  return stored && isRateInRange(stored.rate) ? stored : null;
+};
+
+/** True when a saved calibration is being ignored, so the page can say so. */
+export const isStoredCalibrationOutOfRange = (): boolean => {
+  const stored = readStoredCalibration();
+  return stored !== null && !isRateInRange(stored.rate);
 };
 
 /**

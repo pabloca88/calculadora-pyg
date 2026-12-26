@@ -91,6 +91,8 @@ cached in memory (30 min). The resolution and the scraping cache live in
   A legacy calibration (no or out-of-range `ventaAtCalibration`) competes
   unadjusted ("medida DD/MM") only up to 30 days old; older, it is shown
   with "· recalibrá" + the hint and doesn't compete.
+  A calibration whose rate is outside 4,000–10,000 is never saved, and a stored
+  one is ignored with a notice (decided 26/12/2026; web only for now).
 - **No market rate** (never fall back to exchangerate-api or similar). No rate → "-",
   plus a visible hint to retry or type the rate manually.
 - **"en vivo" is earned (decided 26/12/2026):** only a rate fetched successfully

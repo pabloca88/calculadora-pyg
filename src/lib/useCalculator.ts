@@ -5,6 +5,8 @@ import type { ARSRates, Conversion, EffectiveRate } from './types';
 import {
   loadCalculatorData,
   saveCalculatorData,
+  clearDollarAppCalibration,
+  isStoredCalibrationOutOfRange,
   loadDollarAppCalibration,
   saveEffectiveDollarAppRate,
 } from './storage';
@@ -18,6 +20,7 @@ import {
 } from './rates';
 import { calculateConversions, hasValidInputs } from './calculator';
 import { parseNumber } from './format';
+import { isRateInRange } from './pygScraping';
 
 const DEFAULT_ARS_RATES: ARSRates = {
   oficial: null,
@@ -54,6 +57,8 @@ export const useCalculator = () => {
   const [isHouseRatesLoading, setIsHouseRatesLoading] = useState(true);
   // null until the user calibrates DollarApp with a real purchase.
   const [dollarAppCalibration, setDollarAppCalibration] = useState<EffectiveRate | null>(null);
+  // A saved calibration outside 4.000–10.000 is ignored, and the page says so.
+  const [isCalibrationIgnored, setIsCalibrationIgnored] = useState(false);
   const [showOptionalArs, setShowOptionalArs] = useState(false);
   const [showCustomFee, setShowCustomFee] = useState(false);
   const [expansions, setExpansions] = useState<Record<string, boolean>>({ chaco: false });
@@ -66,6 +71,9 @@ export const useCalculator = () => {
   const houseIsLiveRef = useRef(false);
 
   const loadSavedData = useCallback(() => {
+    setDollarAppCalibration(loadDollarAppCalibration());
+    setIsCalibrationIgnored(isStoredCalibrationOutOfRange());
+
     const saved = loadCalculatorData();
     if (!saved) return;
 
@@ -83,8 +91,6 @@ export const useCalculator = () => {
     }
     if (saved.selectedWallet) setSelectedWallet(saved.selectedWallet);
     if (saved.selectedExchange) setSelectedExchange(saved.selectedExchange);
-
-    setDollarAppCalibration(loadDollarAppCalibration());
   }, []);
 
   // Always asks the network: a saved copy is only a dated fallback.
@@ -98,16 +104,26 @@ export const useCalculator = () => {
   }, []);
 
   /** Saves a real purchase as the DollarApp calibration, with the reference
-   *  venta of that moment so later estimates can follow the market. */
-  const calibrateDollarAppRate = useCallback((pygPaid: number, usdDebited: number, ventaNow: number | null) => {
-    if (!pygPaid || !usdDebited || pygPaid <= 0 || usdDebited <= 0) return;
+   *  venta of that moment so later estimates can follow the market. A rate
+   *  outside 4.000–10.000 (a typo) is not saved: returns false. */
+  const calibrateDollarAppRate = useCallback((pygPaid: number, usdDebited: number, ventaNow: number | null): boolean => {
+    const measured = pygPaid / usdDebited;
+    if (!isRateInRange(measured)) return false;
     const rate: EffectiveRate = {
-      rate: pygPaid / usdDebited,
+      rate: measured,
       measuredAt: new Date().toISOString().slice(0, 10),
     };
     if (ventaNow && ventaNow > 0) rate.ventaAtCalibration = ventaNow;
     saveEffectiveDollarAppRate(rate);
     setDollarAppCalibration(rate);
+    setIsCalibrationIgnored(false);
+    return true;
+  }, []);
+
+  const deleteDollarAppCalibration = useCallback(() => {
+    clearDollarAppCalibration();
+    setDollarAppCalibration(null);
+    setIsCalibrationIgnored(false);
   }, []);
 
   const fetchRates = useCallback(async () => {
@@ -224,6 +240,8 @@ export const useCalculator = () => {
     fetchHouseRates,
     dollarAppCalibration,
     calibrateDollarAppRate,
+    isCalibrationIgnored,
+    deleteDollarAppCalibration,
     showOptionalArs,
     setShowOptionalArs,
     showCustomFee,

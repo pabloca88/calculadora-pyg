@@ -42,6 +42,8 @@ export default function Page() {
     fetchHouseRates,
     dollarAppCalibration,
     calibrateDollarAppRate,
+    isCalibrationIgnored,
+    deleteDollarAppCalibration,
     showOptionalArs,
     setShowOptionalArs,
     expansions,
@@ -65,6 +67,7 @@ export default function Page() {
   const [showCalibForm, setShowCalibForm] = useState(false);
   const [calibGs, setCalibGs] = useState('');
   const [calibUsd, setCalibUsd] = useState('');
+  const [calibError, setCalibError] = useState('');
 
   useEffect(() => {
     // Key legacy de una versión anterior donde Maxi también era manual
@@ -140,6 +143,29 @@ export default function Page() {
   const dollarApp = estimateDollarAppRate(dollarAppCalibration, referenceVenta);
   const usdAmountArq =
     pygAmountRaw > 0 && dollarApp.rate > 0 ? pygAmountRaw / dollarApp.rate : 0;
+
+  const handleSaveCalibration = () => {
+    const pygPaid = parseNumber(calibGs);
+    const usdDebited = parseARSRate(calibUsd);
+    if (!pygPaid || !usdDebited) {
+      setCalibError('Completá los dos montos: guaraníes pagados y dólares debitados.');
+      return;
+    }
+    if (!calibrateDollarAppRate(pygPaid, usdDebited, referenceVenta)) {
+      const measured = (pygPaid / usdDebited).toLocaleString('es-PY', { maximumFractionDigits: 2 });
+      setCalibError(`Esa operación da ₲${measured} por dólar. Tiene que estar entre ₲4.000 y ₲10.000. Revisá los montos.`);
+      return;
+    }
+    setCalibError('');
+    setCalibGs('');
+    setCalibUsd('');
+    setShowCalibForm(false);
+  };
+
+  // Confirmed because redoing it takes a real purchase.
+  const handleDeleteCalibration = () => {
+    if (window.confirm('¿Borrar la calibración de DollarApp?')) deleteDollarAppCalibration();
+  };
 
   const openDollarAppCalibration = () => {
     setShowCalibForm(true);
@@ -351,8 +377,18 @@ export default function Page() {
           {selectedWallet === 'arq' && (
             <div className="calib-section" id="dollarapp-calibration">
               <div className="conv-expand-label">Tasa DollarApp: {dollarAppRateLabel(dollarApp)}</div>
-              {!dollarApp.competes && (
+              {isCalibrationIgnored ? (
+                <p className="rate-missing-hint calib-message" role="status">
+                  Tu calibración guardada está fuera de rango (₲4.000 a ₲10.000 por dólar) y no se usa.
+                  Borrala o registrá otra operación.
+                </p>
+              ) : !dollarApp.competes && (
                 <div className="conv-expand-label dollarapp-hint">{DOLLARAPP_CALIBRATE_HINT}</div>
+              )}
+              {(dollarAppCalibration || isCalibrationIgnored) && (
+                <button type="button" className="pyg-auto-custom-toggle calib-delete" onClick={handleDeleteCalibration}>
+                  Borrar calibración
+                </button>
               )}
               <button
                 type="button"
@@ -371,7 +407,10 @@ export default function Page() {
                       placeholder="Monto pagado en Gs"
                       inputMode="numeric"
                       value={calibGs}
-                      onChange={(e) => setCalibGs(formatNumber(e.target.value))}
+                      onChange={(e) => {
+                        setCalibGs(formatNumber(e.target.value));
+                        setCalibError('');
+                      }}
                     />
                   </div>
                   <div className="input-wrapper">
@@ -386,19 +425,16 @@ export default function Page() {
                       // show "." or "," depending on the phone's region); it is
                       // normalized to "16,69" so parseARSRate can't misread the dot
                       // as a thousands separator (parseDecimal turned it into 1669).
-                      onChange={(e) => setCalibUsd(formatARSRate(e.target.value))}
+                      onChange={(e) => {
+                        setCalibUsd(formatARSRate(e.target.value));
+                        setCalibError('');
+                      }}
                     />
                   </div>
-                  <button
-                    type="button"
-                    className="pyg-refresh-btn"
-                    onClick={() => {
-                      calibrateDollarAppRate(parseNumber(calibGs), parseARSRate(calibUsd), referenceVenta);
-                      setCalibGs('');
-                      setCalibUsd('');
-                      setShowCalibForm(false);
-                    }}
-                  >
+                  {calibError && (
+                    <p className="rate-missing-hint calib-message" role="alert">{calibError}</p>
+                  )}
+                  <button type="button" className="pyg-refresh-btn" onClick={handleSaveCalibration}>
                     Guardar tasa
                   </button>
                 </div>
@@ -511,7 +547,9 @@ export default function Page() {
                       className="pyg-auto-custom-toggle dollarapp-hint-button"
                       onClick={openDollarAppCalibration}
                     >
-                      📊 {DOLLARAPP_CALIBRATE_HINT}
+                      {isCalibrationIgnored
+                        ? '⚠️ Tu calibración está fuera de rango y no se usa. Registrá otra operación'
+                        : `📊 ${DOLLARAPP_CALIBRATE_HINT}`}
                     </button>
                   )}
                   {expansions[method.id] && (

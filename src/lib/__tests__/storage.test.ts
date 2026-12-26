@@ -6,6 +6,8 @@ import {
   loadARSCache,
   saveEffectiveDollarAppRate,
   loadDollarAppCalibration,
+  isStoredCalibrationOutOfRange,
+  clearDollarAppCalibration,
   clearStorage,
 } from '../storage';
 import type { ARSRates } from '../types';
@@ -85,6 +87,40 @@ describe('saveEffectiveDollarAppRate / loadDollarAppCalibration', () => {
     expect(loadDollarAppCalibration()).toBeNull();
     localStorage.setItem('pyg_calc_effective_dollarapp', 'not json');
     expect(loadDollarAppCalibration()).toBeNull();
+  });
+});
+
+describe('calibration range (4.000–10.000 ₲ per USD)', () => {
+  const save = (rate: number) => saveEffectiveDollarAppRate({ rate, measuredAt: '2026-12-20', ventaAtCalibration: 6180 });
+
+  it('ignores a stored typo (₲100.000 / U$D 1,5) and reports it', () => {
+    save(100_000 / 1.5);
+    expect(loadDollarAppCalibration()).toBeNull();
+    expect(isStoredCalibrationOutOfRange()).toBe(true);
+    save(3999.99);
+    expect(loadDollarAppCalibration()).toBeNull();
+  });
+
+  it('accepts both limits', () => {
+    for (const rate of [4000, 10_000]) {
+      save(rate);
+      expect(loadDollarAppCalibration()?.rate).toBe(rate);
+      expect(isStoredCalibrationOutOfRange()).toBe(false);
+    }
+  });
+
+  it('nothing stored, or malformed data, is not reported as out of range', () => {
+    expect(isStoredCalibrationOutOfRange()).toBe(false);
+    localStorage.setItem('pyg_calc_effective_dollarapp', 'not json');
+    expect(isStoredCalibrationOutOfRange()).toBe(false);
+  });
+
+  it('clearDollarAppCalibration removes only the calibration', () => {
+    saveCalculatorData({ amount: 1 });
+    save(6000);
+    clearDollarAppCalibration();
+    expect(loadDollarAppCalibration()).toBeNull();
+    expect(loadCalculatorData()).not.toBeNull();
   });
 });
 

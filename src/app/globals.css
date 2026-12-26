@@ -1334,6 +1334,15 @@ label {
   line-height: 1.35;
 }
 
+.calib-message {
+  margin: 8px 0;
+}
+
+.calib-delete {
+  color: #9b1c1c;
+  font-size: 0.75rem;
+}
+
 /* iOS Safari auto-zooms on focus into inputs under 16px. Pinch-zoom is
    allowed (accessibility), so on iOS only, form fields use 16px. */
 @supports (-webkit-touch-callout: none) {

@@ -102,3 +102,84 @@ test.describe('rate status', () => {
     await expect(box(page, 0).locator('.result-box-label')).toHaveText('🟢 en vivo');
   });
 });
+
+test.describe('DollarApp calibration guard', () => {
+  const CALIBRATION_KEY = 'pyg_calc_effective_dollarapp';
+  const stored = (page: Page) => page.evaluate((key) => localStorage.getItem(key), CALIBRATION_KEY);
+  const arqCard = (page: Page) => page.locator('.payment-card').filter({ hasText: 'DollarApp' });
+  const cashBadge = (page: Page) => page.locator('.payment-card').filter({ hasText: 'Efectivo USD' }).locator('.cheapest-badge');
+
+  test('₲100.000 / U$D 1,5 is rejected, explained and never saved', async ({ page }) => {
+    await mockOnline(page);
+    await page.goto('/');
+    await expect(box(page, 0).locator('.result-box-label')).toHaveText('🟢 en vivo');
+    await enterAmount(page, '550000');
+
+    const calib = page.locator('.calib-section');
+    await calib.getByRole('button', { name: /Registrar operación real/ }).click();
+    await calib.getByRole('button', { name: 'Guardar tasa' }).click();
+    await expect(calib.getByRole('alert')).toContainText('Completá los dos montos');
+
+    await calib.getByPlaceholder('Monto pagado en Gs').fill('100000');
+    await calib.getByPlaceholder('USD debitados en la app').fill('1,5');
+    await calib.getByRole('button', { name: 'Guardar tasa' }).click();
+    await expect(calib.getByRole('alert')).toHaveText(
+      'Esa operación da ₲66.666,67 por dólar. Tiene que estar entre ₲4.000 y ₲10.000. Revisá los montos.'
+    );
+    await expect(calib.getByPlaceholder('Monto pagado en Gs')).toHaveValue('100.000');
+    expect(await stored(page)).toBeNull();
+    await expect(cashBadge(page)).toBeVisible();
+    await expect(arqCard(page).locator('.cheapest-badge')).toHaveCount(0);
+  });
+
+  test('a bad calibration saved earlier is ignored, says so, and can be deleted', async ({ page }) => {
+    await page.addInitScript((key) => {
+      if (sessionStorage.getItem('seeded')) return;
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem(key, JSON.stringify({ rate: 66666.67, measuredAt: '2026-12-20', ventaAtCalibration: 6180 }));
+    }, CALIBRATION_KEY);
+    await mockOnline(page);
+    await page.goto('/');
+    await expect(box(page, 0).locator('.result-box-label')).toHaveText('🟢 en vivo');
+    await enterAmount(page, '550000');
+
+    await expect(page.locator('.calib-section').getByRole('status')).toContainText('fuera de rango');
+    await expect(arqCard(page)).toContainText('fuera de rango');
+    await expect(arqCard(page).locator('.payment-card-label')).toContainText('valor de referencia');
+    await expect(cashBadge(page)).toBeVisible();
+
+    const remove = page.getByRole('button', { name: 'Borrar calibración' });
+    expect((await remove.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    page.once('dialog', (dialog) => dialog.accept());
+    await remove.click();
+    await expect(remove).toHaveCount(0);
+    await expect(page.locator('body')).not.toContainText('fuera de rango');
+    expect(await stored(page)).toBeNull();
+    await page.reload();
+    await expect(page.locator('body')).not.toContainText('fuera de rango');
+  });
+
+  test('a good calibration can be deleted; cancelling keeps it', async ({ page }) => {
+    await mockOnline(page);
+    await page.goto('/');
+    await expect(box(page, 0).locator('.result-box-label')).toHaveText('🟢 en vivo');
+    await enterAmount(page, '550000');
+    const calib = page.locator('.calib-section');
+    const remove = calib.getByRole('button', { name: 'Borrar calibración' });
+    await expect(remove).toHaveCount(0);
+    await calib.getByRole('button', { name: /Registrar operación real/ }).click();
+    await calib.getByPlaceholder('Monto pagado en Gs').fill('100000');
+    await calib.getByPlaceholder('USD debitados en la app').fill('16,00');
+    await calib.getByRole('button', { name: 'Guardar tasa' }).click();
+    await expect(arqCard(page).locator('.cheapest-badge')).toBeVisible();
+
+    page.once('dialog', (dialog) => dialog.dismiss());
+    await remove.click();
+    expect(await stored(page)).not.toBeNull();
+    page.once('dialog', (dialog) => dialog.accept());
+    await remove.click();
+    expect(await stored(page)).toBeNull();
+    await expect(arqCard(page).locator('.payment-card-label')).toContainText('valor de referencia');
+    await expect(cashBadge(page)).toBeVisible();
+  });
+});
