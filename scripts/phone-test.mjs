@@ -106,6 +106,6 @@ console.log(`
 On the iPhone, in Safari, on the same Wi-Fi:
   1. First time only, install the certificate: http://${HOST}:${CERT_PORT}
      (if that name doesn't open: http://${IP}:${CERT_PORT})
-  2. Open CalPyg: https://${HOST}:${HTTPS_PORT}
+  2. Open ¿Cuánto?: https://${HOST}:${HTTPS_PORT}
 Press Ctrl+C here to stop.
 `);

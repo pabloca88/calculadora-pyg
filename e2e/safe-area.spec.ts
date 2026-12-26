@@ -68,7 +68,22 @@ for (const { width, height, left, right } of CASES) {
 }
 
 /**
- * CalPyg opened from the Home Screen of an iPhone Duo: iOS keeps an 84px strip
+ * Installed on an iPhone with the status bar on top, iOS blurs the page under it
+ * and 31px further down. Chromium draws no blur, so what is checked is the
+ * position. 47 and 78 were measured on a 390px iPhone 17e (iOS 27.2 simulator).
+ */
+test('390px, installed app: the title starts below the status bar and its blur', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 47, bottom: 34, left: 0, right: 0 } });
+  await page.goto('/');
+  for (const selector of ['.header-logo', 'h1']) {
+    expect((await page.locator(selector).boundingBox())!.y, `${selector} is blurred`).toBeGreaterThanOrEqual(78);
+  }
+});
+
+/**
+ * The app opened from the Home Screen of an iPhone Duo: iOS keeps an 84px strip
  * outside the page and reports zero insets, so the page has to be centered in
  * the window, not in itself. Sizes and angles from the iOS 27.2 simulator, where
  * `screen` is always the closed one (466x678).
@@ -131,6 +146,17 @@ for (const [name, posture] of Object.entries(DUO)) {
     await expectCenteredInWindow(page, posture);
   });
 }
+
+test('iPhone Duo, installed app, closed: the title is clear of the status bar, which sits in the side strip', async ({ page }) => {
+  await openOnDuo(page, DUO.closed);
+  for (const selector of ['.header-logo', 'h1', '.header-subtitle']) {
+    const box = (await page.locator(selector).boundingBox())!;
+    expect(box.x + box.width, `${selector} under the strip`).toBeLessThanOrEqual(DUO.closed.window - STRIP);
+    expect(box.y, `${selector} against the top edge`).toBeGreaterThanOrEqual(10);
+  }
+  // Nothing on top to clear: the price must not start lower than needed.
+  expect((await page.locator('.header').boundingBox())!.y).toBeLessThanOrEqual(12);
+});
 
 test('iPhone Duo, installed app: stays centered while it is opened, turned and closed', async ({ page }) => {
   await openOnDuo(page, DUO.closed);

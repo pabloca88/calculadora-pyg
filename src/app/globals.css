@@ -20,6 +20,10 @@
   /* Set by sideStrip.ts: a strip iOS keeps outside the page. */
   --strip-left: 0px;
   --strip-right: 0px;
+  /* In the installed app iOS also blurs the 31px below its status bar (measured
+     in the iOS 27.2 simulator). No status bar on top (browser tab, iPhone Duo),
+     no extra space. */
+  --top: max(calc(var(--safe-top) + min(var(--safe-top), 32px)), 10px);
   --side: max(var(--safe-left), var(--safe-right), var(--strip-left), var(--strip-right), 12px);
 }
 
@@ -43,7 +47,7 @@ body {
      (landscape, foldables) the page stays centered and clear of it. 12px is a
      minimum, not added on top: on an iPhone Duo that extra width cut off prices.
      A strip already outside the page counts as margin on its own side. */
-  padding: max(var(--safe-top), 10px) calc(var(--side) - var(--strip-right)) max(var(--safe-bottom), 24px) calc(var(--side) - var(--strip-left));
+  padding: var(--top) calc(var(--side) - var(--strip-right)) max(var(--safe-bottom), 24px) calc(var(--side) - var(--strip-left));
   color: var(--text-primary);
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;

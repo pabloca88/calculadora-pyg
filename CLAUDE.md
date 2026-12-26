@@ -1,4 +1,4 @@
-# CalPyg
+# ¿Cuánto? (formerly CalPyg)
 
 > **Product principle (26/12/2026):** the user types the price in guaraníes and
 > sees it in dollars and pesos, nothing more. Everything shop-specific (discounts,
@@ -20,6 +20,7 @@ unless noted. Don't loosen one to make a change pass.
 | Wallets the user doesn't have shown and compared | Only wallets marked "las tengo". |
 | Cash valued at the venta | Cash uses the compra. |
 | Layout shifted on the iPhone Duo (closed, open, landscape, after folding) | Centered in every posture (`e2e/safe-area.spec.ts`). |
+| Title blurred by iOS under the status bar of the installed app | The header starts 32px below the status bar, when there is one on top (`e2e/safe-area.spec.ts`). |
 | Old rates labelled "en vivo", and calibration typos winning | "en vivo" is earned, and a calibration outside 4,000–10,000 is never used (`e2e/rate-states.spec.ts`). |
 
 Next.js (App Router) PWA on Vercel: converts guaraníes → USD → ARS and compares
@@ -31,6 +32,11 @@ docs and commit messages are English.
 ## Key decisions (don't revert without discussing)
 
 ### Branding
+- The app is called **¿Cuánto?**, tagline "guaraníes a pesos y dólares" (decided
+  26/12/2026). The URL (calpyg.vercel.app), the repo and the Vercel project keep
+  their old names, and so do the native CalPyg apps.
+- Planned, not built: a country selector (PY now, BR later). Don't build it, or
+  prepare the code for it, until the owner asks.
 - Name, texts, URL and theme color live in `src/config/brand.ts` (+ images in
   `public/brand/`); the web manifest is generated from it (`src/app/manifest.ts`).
 - The colors and flag stripe are also hardcoded in `src/app/globals.css`, and

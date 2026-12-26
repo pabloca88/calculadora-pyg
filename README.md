@@ -1,6 +1,7 @@
-# CalPyg
+# ¿Cuánto?
 
-**Guaraníes → Dólares → Pesos.** A mobile-first PWA for Argentines shopping in
+**Guaraníes a pesos y dólares.** Formerly CalPyg: the repo, the URL and the Vercel
+project keep the old names. A mobile-first PWA for Argentines shopping in
 Paraguay: type a price in guaraníes (₲) and see what it costs in USD and in
 Argentine pesos for each way of paying: Argentine bank card ("Dólar Tarjeta
 +30%"), cash USD and the wallets they say they have (Mercado Pago, ARQ/DollarApp,

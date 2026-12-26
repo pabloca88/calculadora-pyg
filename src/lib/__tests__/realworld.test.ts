@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { priceWithoutIva } from '../calculator';
 
-describe('CalPyg - real-world test cases', () => {
+describe('¿Cuánto? - real-world test cases', () => {
   const calcUSD = (pyg: number, rate: number) => pyg / rate;
   const calcARS = (usd: number, arsRate: number) => usd * arsRate;
   const calcTarjeta = (usd: number, oficial: number) => usd * oficial * 1.30;

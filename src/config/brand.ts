@@ -3,10 +3,10 @@
  * should only need to change this file plus the images in public/brand/.
  */
 export const brand = {
-  name: 'CalPyg',
+  name: '¿Cuánto?',
   /** Shown under the header title. */
-  subtitle: 'Guaraníes → Dólares → Pesos',
-  description: 'Calculá cuánto cuesta realmente pagar en guaraníes según el medio de pago',
+  subtitle: 'guaraníes a pesos y dólares',
+  description: '¿Cuánto? Guaraníes a pesos y dólares: calculá cuánto cuesta realmente según el medio de pago',
   siteUrl: 'https://calpyg.vercel.app',
   locale: 'es',
   themeColor: '#0038A8',

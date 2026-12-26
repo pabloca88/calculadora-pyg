@@ -17,11 +17,11 @@ async function waitForEfectivoRateReady(page: Page) {
 // GRUPO 1: CARGA Y ESTADO INICIAL
 // ════════════════════════════════════════════════════════════════════════════
 
-test('T01 - La app carga con la marca CalPyg (título, logo, subtítulo, manifest)', { tag: '@sanity' }, async ({ page }) => {
+test('T01 - La app carga con la marca ¿Cuánto? (título, logo, subtítulo, manifest)', { tag: '@sanity' }, async ({ page }) => {
   await page.goto('/');
-  await expect(page).toHaveTitle('CalPyg');
-  await expect(page.locator('h1')).toHaveText('CalPyg');
-  await expect(page.locator('.header-subtitle')).toHaveText('Guaraníes → Dólares → Pesos');
+  await expect(page).toHaveTitle('¿Cuánto?');
+  await expect(page.locator('h1')).toHaveText('¿Cuánto?');
+  await expect(page.locator('.header-subtitle')).toHaveText('guaraníes a pesos y dólares');
 
   const logo = page.locator('.header-logo');
   await expect(logo).toBeVisible();
@@ -30,8 +30,11 @@ test('T01 - La app carga con la marca CalPyg (título, logo, subtítulo, manifes
   const manifestHref = await page.locator('link[rel="manifest"]').getAttribute('href');
   expect(manifestHref).toBeTruthy();
   const manifest = await (await page.request.get(manifestHref!)).json();
-  expect(manifest.name).toBe('CalPyg');
-  expect(manifest.short_name).toBe('CalPyg');
+  expect(manifest.name).toBe('¿Cuánto?');
+  expect(manifest.short_name).toBe('¿Cuánto?');
+  // What the iPhone proposes as the Home Screen name.
+  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute('content', '¿Cuánto?');
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /guaraníes a pesos y dólares/i);
   for (const icon of manifest.icons) {
     const res = await page.request.get(icon.src);
     expect(res.status(), `manifest icon ${icon.src}`).toBe(200);
