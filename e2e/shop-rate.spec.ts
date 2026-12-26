@@ -82,11 +82,8 @@ for (const width of [298, 320, 390]) {
     for (const amount of ['550000', '999999999']) {
       await enterAmount(page, amount);
       await expect(winners(page)).toHaveText([SHOP]);
-      const lines = await values(page).evaluateAll((els) => els.map((el) => {
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        return range.getClientRects().length;
-      }));
+      const lines = await values(page).evaluateAll((els) =>
+        els.map((el) => Math.round(el.clientHeight / parseFloat(getComputedStyle(el).lineHeight))));
       expect(lines, amount).toEqual([1, 1, 1]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     }

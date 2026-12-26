@@ -106,10 +106,14 @@ cached in memory (30 min). The resolution and the scraping cache live in
 - **How it looks (decided 26/12/2026):** U$D large on the left with the
   rate's state ("en vivo", offline, shop's rate) small on the right of the same
   row; a thin divider; two identical AR$ rows, label left and amount right, with
-  tabular figures. Two font weights; the currency has its number's color and is
-  slightly smaller. An old AR$ rate gets a dated line at the bottom. A
+  tabular figures. An old AR$ rate gets a dated line at the bottom. A
   right-aligned U$D with "en vivo" at the bottom was tried and rejected: it left
   a gap on the left (`e2e/answer.spec.ts`).
+- **Three text sizes, no more (decided 26/12/2026):** `--text-large` only for
+  the U$D at the top (1.6x medium), `--text-medium` for every other amount, the
+  inputs and the title, `--text-small` for the rest. A currency sign has the
+  weight and color of its number at 0.75x its size. A test reads every text on
+  the page (`e2e/answer.spec.ts`).
 - **One dollar value on the page:** only Efectivo USD shows U$D. Wallbit and the
   shop's rate pay with another amount of dollars, so their cards show AR$ at the
   oficial.

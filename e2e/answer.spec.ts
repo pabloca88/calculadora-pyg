@@ -54,13 +54,11 @@ for (const width of [382, 390, 669]) { // 382 and 669 px: the iPhone Duo's page,
       const [hero, oficial, tarjeta] = card.values;
       expect(card.rights[1], 'AR$ amounts not aligned').toBe(card.rights[2]);
       expect(card.digitSpread, 'digits of different widths').toBeLessThan(0.5);
-      expect(parseFloat(hero.fontSize)).toBeGreaterThanOrEqual(1.5 * parseFloat(oficial.fontSize));
+      expect(parseFloat(hero.fontSize) / parseFloat(oficial.fontSize)).toBeCloseTo(1.6, 2);
       expect(tarjeta).toEqual(oficial);
       card.symbols.forEach((symbol, i) => {
         expect(symbol.color).toBe(card.values[i].color);
-        const ratio = parseFloat(symbol.fontSize) / parseFloat(card.values[i].fontSize);
-        expect(ratio, 'currency slightly smaller than its number').toBeGreaterThanOrEqual(0.7);
-        expect(ratio).toBeLessThan(1);
+        expect(symbol.fontWeight).toBe(card.values[i].fontWeight);
       });
       expect(card.labels[0]).toEqual(card.labels[1]);
       expect(card.families).toBe(1);
@@ -84,6 +82,54 @@ for (const width of [382, 390, 669]) { // 382 and 669 px: the iPhone Duo's page,
     expect(Math.abs(status.x + status.width - amount.x - amount.width)).toBeLessThanOrEqual(1);
   });
 }
+
+test('three text sizes on the whole page, with everything open', async ({ page }) => {
+  await haveWallets(page, 'mercado-pago', 'arq-dolarapp', 'payoneer', 'wallbit');
+  await page.goto('/');
+  await waitForRates(page);
+  await enterAmount(page, '550000');
+  await openMoreOptions(page);
+  await page.getByRole('switch', { name: 'Descuento turista (sin IVA)' }).click();
+  await page.getByLabel('Tasa del local (opcional)').fill('5950');
+  await page.getByText('Mostrar MEP y Cripto').click();
+  await page.getByRole('button', { name: /Ver cotizaciones/ }).click();
+  await page.getByRole('button', { name: /Mis billeteras/ }).click();
+  await page.locator('.calib-section .pyg-auto-custom-toggle').first().click();
+  for (const card of await page.locator('.payment-card-header').all()) await card.click();
+
+  const { texts, symbols } = await page.evaluate(() => {
+    const px = (el: Element, pseudo?: string) => parseFloat(getComputedStyle(el, pseudo).fontSize);
+    const rem = px(document.documentElement);
+    const name = (value: number) => ({ 1.9: 'large', 1.1875: 'medium', 0.8125: 'small' })[Math.round((value / rem) * 1e4) / 1e4] ?? `${value}px`;
+    const texts: { text: string; size: string }[] = [];
+    const symbols: { text: string; ratio: number; sameLook: boolean }[] = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const el = walker.currentNode.parentElement!;
+      const text = walker.currentNode.textContent!.trim();
+      if (!text || !el.getClientRects().length || el.closest('script, style')) continue;
+      if (el.matches('.result-box-symbol, .currency-symbol')) {
+        const number = el.matches('.currency-symbol') ? el.parentElement!.querySelector('input')! : el.parentElement!;
+        const [mine, its] = [getComputedStyle(el), getComputedStyle(number)];
+        symbols.push({ text, ratio: Math.round((px(el) / px(number)) * 100) / 100, sameLook: mine.color === its.color && mine.fontWeight === its.fontWeight });
+      } else texts.push({ text, size: name(px(el)) });
+    }
+    for (const input of document.querySelectorAll('input[type=text]')) {
+      texts.push({ text: `input ${input.id}`, size: name(px(input)) });
+      if (px(input) < 16) texts.push({ text: `input ${input.id}`, size: 'under 16px: iOS zooms in' });
+    }
+    return { texts, symbols };
+  });
+  const withSize = (size: string) => texts.filter((t) => t.size === size).map((t) => t.text);
+  expect(texts.length).toBeGreaterThan(60);
+  expect(texts.filter((t) => !['large', 'medium', 'small'].includes(t.size))).toEqual([]);
+  expect(withSize('large')).toEqual(['84,75']);
+  // Every amount is medium: the two AR$ rows, the seven payment methods and the four rates.
+  expect(withSize('medium').filter((text) => /\d,\d\d$/.test(text))).toHaveLength(13);
+  expect(withSize('small').filter((text) => /^\S*\d,\d\d$/.test(text))).toEqual([]);
+  expect(symbols.length).toBeGreaterThanOrEqual(17);
+  expect(symbols.filter((s) => s.ratio !== 0.75 || !s.sameLook)).toEqual([]);
+});
 
 test('AR$ rates missing: the dollars stay, and nothing is called cheapest', async ({ page }) => {
   await page.route('https://dolarapi.com/**', (route) => route.abort('internetdisconnected'));

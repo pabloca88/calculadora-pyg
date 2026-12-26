@@ -196,6 +196,9 @@ export default function Page() {
   const isRateOld = !isShopRateReference && !!referenceVenta && !!houseCompra && !pygIsLive;
   const withoutIva = (methodId: string) => (hasAmount && isDiscounted(methodId) ? ' · sin IVA' : '');
 
+  const renderArsRate = (rate: number | null) =>
+    rate ? <><span className="result-box-symbol">AR$</span>{rate.toLocaleString('es-AR', { minimumFractionDigits: 2 })}</> : '-';
+
   const renderEfectivoUsdRates = () => (
     <div className="conv-expand-row">
       <span className="conv-expand-label">
@@ -336,8 +339,8 @@ export default function Page() {
                         method.fee > 0 ? `Tasa Mastercard +${method.fee}%` : 'Tasa interbancaria';
 
               const mainValueDisplay = showsUSD
-                ? `U$D ${formatCurrency(rawValue)}`
-                : `AR$${formatCurrency(rawValue)}`;
+                ? <><span className="result-box-symbol">U$D</span> {formatCurrency(rawValue)}</>
+                : <><span className="result-box-symbol">AR$</span>{formatCurrency(rawValue)}</>;
 
               return (
                 <div key={method.id} className={`payment-card ${isCheapest ? 'cheapest' : ''}`}>
@@ -527,13 +530,13 @@ export default function Page() {
                 <div className="ars-rate-compact-item">
                   <div className="ars-rate-compact-label">Oficial</div>
                   <div className="ars-rate-compact-value">
-                    {arsRates.oficial ? `AR$${arsRates.oficial.toLocaleString('es-AR', { minimumFractionDigits: 2 })}` : '-'}
+                    {renderArsRate(arsRates.oficial)}
                   </div>
                 </div>
                 <div className="ars-rate-compact-item">
                   <div className="ars-rate-compact-label">Tarjeta</div>
                   <div className="ars-rate-compact-value">
-                    {arsRates.tarjeta ? `AR$${arsRates.tarjeta.toLocaleString('es-AR', { minimumFractionDigits: 2 })}` : '-'}
+                    {renderArsRate(arsRates.tarjeta)}
                   </div>
                 </div>
               </div>
@@ -550,13 +553,13 @@ export default function Page() {
                   <div className="ars-rate-item">
                     <div className="ars-rate-name">MEP</div>
                     <div className="ars-rate-value">
-                      {arsRates.mep ? `AR$${arsRates.mep.toLocaleString('es-AR', { minimumFractionDigits: 2 })}` : '-'}
+                      {renderArsRate(arsRates.mep)}
                     </div>
                   </div>
                   <div className="ars-rate-item">
                     <div className="ars-rate-name">Cripto</div>
                     <div className="ars-rate-value">
-                      {arsRates.cripto ? `AR$${arsRates.cripto.toLocaleString('es-AR', { minimumFractionDigits: 2 })}` : '-'}
+                      {renderArsRate(arsRates.cripto)}
                     </div>
                   </div>
                 </div>
